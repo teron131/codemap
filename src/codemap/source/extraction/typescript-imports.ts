@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { type NapiResolveOptions, ResolverFactory } from "oxc-resolver";
 
-import { type FileMetrics, TYPESCRIPT_SUFFIXES, type TypeScriptImport } from "../scanner/index.js";
+import { type FileImports, TYPESCRIPT_SUFFIXES, type TypeScriptImport } from "../scanner/index.js";
 
 /** Owns one operation's resolution caches and keeps runtime package targets outside the inspected source inventory. */
 export class TypeScriptResolver {
@@ -63,7 +63,7 @@ export class TypeScriptResolver {
 
 /** Preserves import/require conditions while combining resolved import and re-export edges. */
 export function typescriptImportTargets(
-  metrics: FileMetrics,
+  metrics: FileImports,
   resolver: TypeScriptResolver,
 ): string[] {
   const targets = new Set<string>();

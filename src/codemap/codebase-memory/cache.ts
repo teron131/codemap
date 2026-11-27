@@ -4,6 +4,7 @@ import {
   accessSync,
   closeSync,
   constants,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -233,7 +234,7 @@ function errorCode(error: unknown): string | null {
     : null;
 }
 
-/** Prefers `CBM_CACHE_DIR`, then the user cache, then a per-user temporary cache when the user cache is unwritable; choosing the default or fallback creates that directory. */
+/** Prefers `CBM_CACHE_DIR`, then the user cache, then a per-user temporary cache when the user cache is unwritable; choosing the default or fallback creates that directory. Throws when the temporary cache already exists and is not this user's private directory. */
 export function codebaseMemoryCacheRoot(): string {
   if (process.env.CBM_CACHE_DIR) {
     return path.resolve(process.env.CBM_CACHE_DIR);
@@ -248,6 +249,17 @@ export function codebaseMemoryCacheRoot(): string {
       : createHash("sha256").update(homedir()).digest("hex").slice(0, 12);
   const fallbackRoot = path.join(tmpdir(), `codemap-${userKey}-codebase-memory-mcp`);
   ensureWritableDirectory(fallbackRoot);
+  // In a shared temporary directory another user can create this predictable name first, as their own directory or as a link, and then read or redirect everything written under it.
+  const stats = lstatSync(fallbackRoot, { throwIfNoEntry: false });
+  if (
+    stats !== undefined &&
+    typeof process.getuid === "function" &&
+    (!stats.isDirectory() || stats.uid !== process.getuid() || (stats.mode & 0o022) !== 0)
+  ) {
+    throw new Error(
+      `Codebase Memory's temporary cache ${fallbackRoot} belongs to another user or is writable by others; remove it or set CBM_CACHE_DIR.`,
+    );
+  }
   return fallbackRoot;
 }
 

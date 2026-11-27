@@ -20,9 +20,12 @@ const LANGUAGE_ALIASES: Record<string, string> = {
   typescript: "typescript",
 };
 
-// One CLI run's output is held in memory while it is decoded, so chunks keep it far below V8's string limit.
-const CHUNK_SOURCE_BYTES = 8 * 1024 * 1024;
-const CHUNK_FILES = 500;
+type ChunkLimits = { files: number; sourceBytes: number };
+
+// The CLI builds one run's whole output before writing it and Node decodes it whole, so peak memory follows the largest run, and the byte limit makes a run of unusually large files cost about what 100 ordinary ones do. Runs five times this size cut about a tenth off a whole-tree scan and double its peak memory; runs half this size take half as long again.
+const CHUNK: ChunkLimits = { files: 100, sourceBytes: 1024 * 1024 };
+// For rules whose matches are a small part of each file, such as imports alone: the output stays small at this size, and smaller runs would only add parser starts.
+const SPARSE_CHUNK: ChunkLimits = { files: 500, sourceBytes: 4 * 1024 * 1024 };
 const OUTPUT_BUFFER_BYTES = 1024 * 1024 * 1024;
 
 /** One ast-grep rule document; `rule`, `utils`, `constraints`, and `transform` follow ast-grep's rule-config schema, and a rule names the text it reports by capturing it as `$NAME`. */
@@ -73,20 +76,35 @@ function astGrepCliPath(): string {
  */
 export function scanSyntax(files: string[], rules: AstGrepRule[]): Map<string, AstGrepMatch[]> {
   const results = new Map<string, AstGrepMatch[]>();
+  for (const chunk of scanSyntaxChunks(files, rules)) {
+    for (const [file, matches] of chunk) {
+      results.set(file, matches);
+    }
+  }
+  return results;
+}
+
+/**
+ * `scanSyntax` one CLI run at a time, each yielded map holding that run's files: a caller that reduces a run's matches before taking the next keeps only one run's matches alive, where the whole map of a large tree is several hundred megabytes.
+ * `sparseMatches` says the rules match a small part of each file, which lets a run hold five times the files; with rules that match densely it multiplies peak memory instead.
+ */
+export function* scanSyntaxChunks(
+  files: string[],
+  rules: AstGrepRule[],
+  { sparseMatches = false }: { sparseMatches?: boolean } = {},
+): Generator<Map<string, AstGrepMatch[]>> {
   if (files.length === 0 || rules.length === 0) {
-    return results;
+    return;
   }
   const inlineRules = rules
     .map((rule) => JSON.stringify({ ...rule, message: "$NAME" }))
     .join("\n---\n");
   const ruleOrder = new Map(rules.map((rule, index) => [rule.id, index]));
-  for (const chunk of fileChunks(files)) {
-    for (const [file, matches] of runScan(chunk, inlineRules)) {
-      results.set(file, matches);
-    }
+  for (const chunk of fileChunks(files, sparseMatches ? SPARSE_CHUNK : CHUNK)) {
+    const results = runScan(chunk, inlineRules);
+    arrange(results, (match) => ruleOrder.get(match.rule) ?? 0);
+    yield results;
   }
-  arrange(results, (match) => ruleOrder.get(match.rule) ?? 0);
-  return results;
 }
 
 /**
@@ -99,7 +117,7 @@ export function findPattern(
   pattern: string,
 ): Map<string, AstGrepMatch[]> {
   const results = new Map<string, AstGrepMatch[]>();
-  for (const chunk of fileChunks(files)) {
+  for (const chunk of fileChunks(files, CHUNK)) {
     // Exit 1 means no matches, or an unreadable file, which then matches nothing.
     const output = cliOutput(
       ["run", "--pattern", pattern, "--lang", language, "--json=stream", "--", ...chunk],
@@ -160,12 +178,12 @@ export function ancestor(match: AstGrepMatch, ...rules: string[]): AstGrepMatch 
   return current;
 }
 
-function* fileChunks(files: string[]): Generator<string[]> {
+function* fileChunks(files: string[], limits: ChunkLimits): Generator<string[]> {
   let chunk: string[] = [];
   let bytes = 0;
   for (const file of files) {
     const size = fileSize(file);
-    if (chunk.length > 0 && (chunk.length >= CHUNK_FILES || bytes + size > CHUNK_SOURCE_BYTES)) {
+    if (chunk.length > 0 && (chunk.length >= limits.files || bytes + size > limits.sourceBytes)) {
       yield chunk;
       chunk = [];
       bytes = 0;

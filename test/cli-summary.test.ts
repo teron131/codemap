@@ -1,6 +1,6 @@
 /** Checks focused summary CLI output on small fixture projects. */
 import { spawnSync } from "node:child_process";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -276,6 +276,30 @@ describe("summary CLI", () => {
       expect(scopedOutput).not.toContain("Root Project");
     } finally {
       logSpy.mockRestore();
+    }
+  });
+
+  it("reads a linked README only while its target stays in the Git checkout", () => {
+    expect(spawnSync("git", ["init"], { cwd: workDir }).status).toBe(0);
+    const outside = `${workDir}-outside.md`;
+    writeFileSync(outside, "# Private\n\nOutside the checkout.\n", "utf8");
+    writeFileSync(path.join(workDir, "README.md"), "# Checkout\n\nInside the checkout.\n", "utf8");
+    const packageRoot = path.join(workDir, "packages", "tool");
+    mkdirSync(packageRoot, { recursive: true });
+    const linked = path.join(packageRoot, "README.md");
+    try {
+      symlinkSync(outside, linked);
+      expect(renderSummaryText(buildRepositorySummary(packageRoot))).not.toContain(
+        "Outside the checkout.",
+      );
+
+      rmSync(linked);
+      symlinkSync(path.join(workDir, "README.md"), linked);
+      expect(renderSummaryText(buildRepositorySummary(packageRoot))).toContain(
+        "Inside the checkout.",
+      );
+    } finally {
+      rmSync(outside, { force: true });
     }
   });
 

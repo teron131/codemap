@@ -276,6 +276,41 @@ describe("search command handler", () => {
     expect(result.stdout).toContain("... output truncated:");
   });
 
+  it("shows control characters from source as escapes, leaving JSON values intact", () => {
+    writeFileSync(
+      path.join(workDir, "src", "calls.ts"),
+      'helper("clear\u001b[2J and \u009b31m");\n',
+      "utf8",
+    );
+    const search = (...flags: string[]) =>
+      spawnSync(
+        process.execPath,
+        [
+          "--import",
+          "tsx",
+          "src/codemap/cli.ts",
+          "search",
+          "calls",
+          "--project-root",
+          workDir,
+          ...flags,
+          "helper",
+          "src/calls.ts",
+        ],
+        { cwd: workspaceRoot, encoding: "utf8" },
+      );
+
+    const text = search().stdout;
+    expect(text).toContain("clear\\x1b[2J and \\x9b31m");
+    expect(text).not.toContain("\u001b");
+    expect(text).not.toContain("\u009b");
+
+    const json = search("--json").stdout;
+    expect(json).not.toContain("\u001b");
+    expect(json).not.toContain("\u009b");
+    expect(JSON.parse(json).matches[0].text).toContain("clear\u001b[2J and \u009b31m");
+  });
+
   it("rejects nonpositive call-site limits", async () => {
     writeFileSync(path.join(workDir, "src", "calls.ts"), "helper('one');\n", "utf8");
 

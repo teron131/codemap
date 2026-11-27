@@ -11,7 +11,7 @@ import { type InventoryEntry, runImportMap } from "../source/extraction/index.js
 import { buildWorkingTreeGraph, type GraphNode, type GraphPayload } from "../source/graph/index.js";
 import { type FileMetrics, scanFiles } from "../source/scanner/index.js";
 import { uniqueStrings } from "../text-utils.js";
-import { inspectEmitPaths } from "./targets.js";
+import { inspectEmitPaths, pathTargetFiles, symbolFilePaths } from "./targets.js";
 
 export type VariableDefinitionRow = {
   name: string;
@@ -21,6 +21,9 @@ export type VariableDefinitionRow = {
   moduleLevel: boolean;
 };
 
+// The share of the inventory a path target may hold and still have the rest of the tree scanned for imports alone. That pass pays only while most of the tree stays out of the full scan, and a larger target's import neighbors usually cover the tree: raising this slows inspecting a top-level package by up to a fifth, and lowering it gives up a two- to fourfold gain on feature directories.
+const NEIGHBORHOOD_SCAN_MAX_SHARE = 0.25;
+
 /** Scanner rows for the files one inspection emits, ranked once and filtered per rendered file. */
 export type InspectMetrics = {
   functionLengths: FunctionLengthItem[];
@@ -28,25 +31,39 @@ export type InspectMetrics = {
   variableDefinitions: VariableDefinitionRow[];
 };
 
-/** Takes a normalized target; `backendFiles` stand in for files the scanner cannot parse, and the third element holds every file's metrics by project-relative path. */
+/** Takes a normalized target; `backendFiles` stand in for files the scanner cannot parse, and the third element holds metrics by project-relative path for at least every file the graph emits. */
 export function workingTreeInspectGraph(
   root: string,
   target: string,
   inventory: InventoryEntry[],
   backendFiles: FileMetrics[],
 ): [GraphPayload, InspectMetrics, Record<string, FileMetrics | undefined>] {
-  const importResult = runImportMap(root, inventory);
-  const fileMetricsByPath = importResult.fileMetrics;
+  const pathFiles = pathTargetFiles(root, target, inventory);
+  // Only a path target that names files bounds what gets emitted before anything is scanned: a symbol may be defined in any file, and a target without files emits them all.
+  const neighborhoodOnly =
+    pathFiles !== null &&
+    pathFiles.size > 0 &&
+    pathFiles.size <= inventory.length * NEIGHBORHOOD_SCAN_MAX_SHARE;
+  const importResult = runImportMap(root, inventory, {
+    metricsFor: neighborhoodOnly ? pathFiles : null,
+  });
+  const fileMetricsByPath: Record<string, FileMetrics | undefined> = importResult.fileMetrics;
   for (const metrics of backendFiles) {
     fileMetricsByPath[metrics.relPath] = metrics;
   }
   const emitPaths = inspectEmitPaths(
-    root,
-    target,
-    inventory,
+    pathFiles ?? symbolFilePaths(root, target, inventory, fileMetricsByPath),
     importResult.importMap,
-    fileMetricsByPath,
   );
+  if (emitPaths !== null) {
+    const unscanned = [...emitPaths].filter((relPath) => fileMetricsByPath[relPath] === undefined);
+    scanFiles(
+      unscanned.map((relPath) => path.join(root, relPath)),
+      { displayRoot: root },
+    ).forEach((metrics, index) => {
+      fileMetricsByPath[unscanned[index]!] = metrics;
+    });
+  }
   const structureFiles =
     emitPaths === null ? inventory : inventory.filter((item) => emitPaths.has(item.path));
   const graph = buildWorkingTreeGraph(root, inventory, importResult, { emitPaths });

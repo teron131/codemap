@@ -2,7 +2,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { scanSyntax } from "../../ast-grep.js";
+import { type AstGrepMatch, scanSyntaxChunks } from "../../ast-grep.js";
 import { isDirectory, isFile } from "../../path-utils.js";
 import {
   discoverFiles,
@@ -279,7 +279,7 @@ export function collectReports(
   ];
 }
 
-/** Reads every file once and parses them all in one ast-grep run; an unreadable file reports the read error as its `parseError`. */
+/** Reads every file once and builds each report as its ast-grep chunk arrives; an unreadable file reports the read error as its `parseError`. */
 function buildFileReports(files: Array<{ filePath: string; displayPath: string }>): FileReport[] {
   const sources = new Map<string, string>();
   const reports = files.map(({ filePath, displayPath }): FileReport => {
@@ -298,20 +298,24 @@ function buildFileReports(files: Array<{ filePath: string; displayPath: string }
     }
     return report;
   });
-  const matches = scanSyntax(
+  const withMatches = (report: FileReport, matches: AstGrepMatch[]): FileReport =>
+    PYTHON_SUFFIXES.has(path.extname(report.path))
+      ? pythonFileReport(report, matches)
+      : typescriptFileReport(report, { source: sources.get(report.path)!, matches });
+  const reportsByPath = new Map(reports.map((report) => [report.path, report]));
+  const parsed = new Map<string, FileReport>();
+  for (const chunk of scanSyntaxChunks(
     [...sources.keys()],
     [...PYTHON_DOCSTRING_RULES, ...TYPESCRIPT_DOCSTRING_RULES],
-  );
-  return reports.map((report) => {
-    const source = sources.get(report.path);
-    if (source === undefined) {
-      return report;
+  )) {
+    for (const [filePath, matches] of chunk) {
+      parsed.set(filePath, withMatches(reportsByPath.get(filePath)!, matches));
     }
-    const fileMatches = matches.get(report.path) ?? [];
-    return PYTHON_SUFFIXES.has(path.extname(report.path))
-      ? pythonFileReport(report, fileMatches)
-      : typescriptFileReport(report, { source, matches: fileMatches });
-  });
+  }
+  return reports.map(
+    (report) =>
+      parsed.get(report.path) ?? (sources.has(report.path) ? withMatches(report, []) : report),
+  );
 }
 
 /** Parses the file afresh; callers already holding its report use `symbolDocstring`. */

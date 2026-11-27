@@ -184,6 +184,53 @@ export function ripgrepMatches(
   );
 }
 
+/**
+ * True only when completed scans find no line holding the words of `text`, split at spaces and tabs, in order and in any letter case; a scan that fails, or a root Git cannot list, proves nothing and returns false.
+ * The files are Git's rather than ripgrep's: every file Git tracks or would add under `root`, so hidden files and those named only in `.ignore` or a global ignore file are read, and tracked files under an ignored path are scanned by name.
+ */
+export function ripgrepRulesOutOrderedWords(root: string, text: string): boolean {
+  // Words keep their order with anything but a line break between them: `save model` → `save(?-u:.)*model`, which matches `def save(self, model):`. Without `-u`, `.` stops at a byte that is not UTF-8.
+  const pattern = text
+    .split(/[ \t]+/)
+    .filter(Boolean)
+    .map(escapeRegExp)
+    .join("(?-u:.)*");
+  const scan = [
+    // A ripgrep config file could add globs that narrow the scan.
+    "--no-config",
+    "--quiet",
+    "--ignore-case",
+    // Otherwise a file holding a NUL byte is dropped whole, the lines before that byte included.
+    "--text",
+    "--hidden",
+    "--no-ignore-dot",
+    "--no-ignore-global",
+    "--glob",
+    "!.git",
+    "-e",
+    pattern,
+    "--",
+  ];
+  if (!ripgrepFindsNothing(root, [...scan, "."])) {
+    return false;
+  }
+  const ignoredTracked = spawnSync(
+    "git",
+    ["ls-files", "-z", "--cached", "--ignored", "--exclude-standard"],
+    { cwd: root, encoding: "utf8", maxBuffer: SOURCE_SEARCH_BUFFER_LIMIT },
+  );
+  if (ignoredTracked.status !== 0) {
+    return false;
+  }
+  const filePaths = ignoredTracked.stdout.split("\0").filter(Boolean);
+  return filePaths.length === 0 || ripgrepFindsNothing(root, [...scan, ...filePaths]);
+}
+
+/** ripgrep exits 1 only after a search that matched nothing and met no error. */
+function ripgrepFindsNothing(root: string, args: string[]): boolean {
+  return spawnSync("rg", args, { cwd: root, stdio: "ignore" }).status === 1;
+}
+
 /** Collapses whitespace runs and cuts past 240 characters with `...`, as in `"  if (a)\n    b();"` → `if (a) b();`. */
 export function compactSourceMatchText(value: string): string {
   const text = value.split(/\s+/).filter(Boolean).join(" ");

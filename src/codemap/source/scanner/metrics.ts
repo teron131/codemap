@@ -74,6 +74,17 @@ export type FileMetrics = {
   callSites: SourceCall[];
 };
 
+/** What import resolution reads of a file; an imports-only scan fills these exactly as a full scan does and nothing else. */
+export type FileImports = Pick<
+  FileMetrics,
+  | "path"
+  | "relPath"
+  | "suffix"
+  | "pythonImports"
+  | "typescriptImports"
+  | "typescriptReexportTargets"
+>;
+
 export function createFileMetrics({
   path,
   relPath,

@@ -41,28 +41,25 @@ export function normalizeTarget(root: string, target: string): string {
   return relative.split(path.sep).join("/");
 }
 
-function targetFilePaths(
+/** The inventoried files a path target names, none for a directory that holds none; null when the target is neither a directory nor an inventoried file, which leaves it to be read as a symbol. */
+export function pathTargetFiles(
   root: string,
   target: string,
   files: InventoryEntry[],
-  fileMetricsByPath: Record<string, FileMetrics | undefined>,
-): Set<string> {
+): Set<string> | null {
   const filesByPath = new Set(files.map((entry) => entry.path));
   if (isDirectory(path.join(root, target))) {
     return directoryFilePaths(target, filesByPath);
   }
-  if (filesByPath.has(target)) {
-    return new Set([target]);
-  }
-  return symbolFilePaths(root, target, files, fileMetricsByPath);
+  return filesByPath.has(target) ? new Set([target]) : null;
 }
 
 function directoryFilePaths(target: string, filesByPath: Set<string>): Set<string> {
   return new Set([...filesByPath].filter((filePath) => isWithinDirectory(filePath, target)));
 }
 
-/** Caches every metrics record it scans into `fileMetricsByPath` (mutated) for the rest of the inspection. */
-function symbolFilePaths(
+/** The files defining a symbol target. Caches every metrics record it scans into `fileMetricsByPath` (mutated) for the rest of the inspection. */
+export function symbolFilePaths(
   root: string,
   target: string,
   files: InventoryEntry[],
@@ -97,26 +94,22 @@ function definesMember(metrics: FileMetrics, { owner, member }: QualifiedName): 
   );
 }
 
-/** Takes a normalized target; null when it names no file, directory, or defined symbol, and the scans it performs are cached into `fileMetricsByPath`. */
+/** The target's files widened by one import hop each way; null when the target has no files. */
 export function inspectEmitPaths(
-  root: string,
-  target: string,
-  inventory: InventoryEntry[],
+  targetFiles: Set<string>,
   importMap: Record<string, string[] | undefined>,
-  fileMetricsByPath: Record<string, FileMetrics | undefined>,
 ): Set<string> | null {
-  const paths = targetFilePaths(root, target, inventory, fileMetricsByPath);
-  if (paths.size === 0) {
+  if (targetFiles.size === 0) {
     return null;
   }
-  const basePaths = new Set(paths);
-  for (const sourcePath of basePaths) {
+  const paths = new Set(targetFiles);
+  for (const sourcePath of targetFiles) {
     for (const targetPath of importMap[sourcePath] ?? []) {
       paths.add(targetPath);
     }
   }
   for (const [sourcePath, targets] of Object.entries(importMap)) {
-    if ((targets ?? []).some((targetPath) => basePaths.has(targetPath))) {
+    if ((targets ?? []).some((targetPath) => targetFiles.has(targetPath))) {
       paths.add(sourcePath);
     }
   }

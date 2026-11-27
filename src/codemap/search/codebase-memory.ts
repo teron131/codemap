@@ -13,6 +13,7 @@ import {
   stringField,
 } from "../json-utils.js";
 import { type GraphSearchFilters, type GraphSearchOptions, matchesTextFilter } from "./filters.js";
+import { ripgrepRulesOutOrderedWords } from "./ripgrep.js";
 
 type CodebaseMemoryRenderOptions = {
   includeTests?: boolean;
@@ -170,6 +171,10 @@ export function printCodebaseMemorySearch(
   limit: number,
   options: CodebaseMemoryRenderOptions = {},
 ): boolean {
+  // `search_code` reads a pattern as its words in order on one line, case-sensitively, in indexed files, which are files Git tracks or would add; with no such line the call would rebuild the index only to return nothing.
+  if (ripgrepRulesOutOrderedWords(root, searchText)) {
+    return false;
+  }
   const result = codebaseMemorySearch(root, searchText, backendFetchLimit(limit, options));
   if (result === null) {
     return false;

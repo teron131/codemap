@@ -1,5 +1,5 @@
 /** Checks Codebase Memory transport and feature integration with a shared mock backend. */
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import {
   chmodSync,
   existsSync,
@@ -138,6 +138,16 @@ describe("Codebase Memory integration", () => {
     expect(() => process.kill(pid, 0)).toThrow(expect.objectContaining({ code: "ESRCH" }));
     vi.stubEnv("CODEBASE_MEMORY_MOCK_QUERY_DELAY_MS", "0");
     expect(codebaseMemorySchema(workDir)).not.toBeNull();
+  });
+
+  it("serves every call of one operation from one backend process", () => {
+    const pidLog = path.join(workDir, "backend-pids.jsonl");
+    vi.stubEnv("CODEBASE_MEMORY_MOCK_PID_LOG", pidLog);
+    expect(codebaseMemorySchema(workDir)).not.toBeNull();
+
+    const pids = readFileSync(pidLog, "utf8").trim().split("\n");
+    expect(pids).toHaveLength(4);
+    expect(new Set(pids).size).toBe(1);
   });
 
   it("indexes ready projects before use", () => {
@@ -415,6 +425,7 @@ describe("Codebase Memory integration", () => {
       "export const command = true;\n",
       "utf8",
     );
+    writeQueryLine("command approval policy");
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       await expect(
@@ -429,6 +440,85 @@ describe("Codebase Memory integration", () => {
       expect(output).toContain("- needle");
       expect(output).not.toContain("src/approval-policy.ts");
       expect(output).not.toContain("src/command.ts");
+      expect(readIndexCalls()).toHaveLength(1);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it("answers from the working tree without refreshing when no line holds the query's words in order", async () => {
+    mkdirSync(path.join(workDir, "src"), { recursive: true });
+    writeFileSync(
+      path.join(workDir, "src", "approval-policy.ts"),
+      "export const approvalPolicy = true;\n",
+      "utf8",
+    );
+    writeFileSync(
+      path.join(workDir, "src", "command.ts"),
+      "export const command = true;\n",
+      "utf8",
+    );
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await expect(
+        commandSearch(["command", "approval", "policy"], {
+          projectRoot: workDir,
+          limit: "3",
+        }),
+      ).resolves.toBe(0);
+
+      const output = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(output).toContain("No whole-query source match; partial candidates:");
+      expect(output).toContain("src/approval-policy.ts");
+      expect(output).not.toContain("Codebase Memory code matches:");
+      expect(readIndexCalls()).toHaveLength(0);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it("asks backend code search when a hidden file holds the words apart and in another letter case", async () => {
+    mkdirSync(path.join(workDir, ".github"), { recursive: true });
+    writeFileSync(
+      path.join(workDir, ".github", "notes.md"),
+      "Command line Approval and Policy.\n",
+      "utf8",
+    );
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      await expect(
+        commandSearch(["command", "approval", "policy"], {
+          projectRoot: workDir,
+          limit: "3",
+        }),
+      ).resolves.toBe(0);
+
+      const output = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(output).toContain("Codebase Memory code matches:");
+      expect(readIndexCalls()).toHaveLength(1);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it("asks backend code search for a Git-ignored file only once Git tracks it", async () => {
+    mkdirSync(path.join(workDir, "generated"), { recursive: true });
+    writeFileSync(path.join(workDir, ".gitignore"), "generated/\n", "utf8");
+    writeFileSync(path.join(workDir, "generated", "notes.md"), "command approval policy\n", "utf8");
+    expect(spawnSync("git", ["init"], { cwd: workDir }).status).toBe(0);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    try {
+      const search = () =>
+        commandSearch(["command", "approval", "policy"], { projectRoot: workDir, limit: "3" });
+      await expect(search()).resolves.toBe(0);
+      expect(readIndexCalls()).toHaveLength(0);
+
+      expect(
+        spawnSync("git", ["add", "--force", "generated/notes.md"], { cwd: workDir }).status,
+      ).toBe(0);
+      await expect(search()).resolves.toBe(0);
+      const output = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(output).toContain("Codebase Memory code matches:");
       expect(readIndexCalls()).toHaveLength(1);
     } finally {
       logSpy.mockRestore();
@@ -608,6 +698,7 @@ describe("Codebase Memory integration", () => {
       "export const config = true;\n",
       "utf8",
     );
+    writeQueryLine("callback config");
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       await expect(
@@ -636,6 +727,7 @@ describe("Codebase Memory integration", () => {
       ].join("\n"),
       "utf8",
     );
+    writeQueryLine("commitments sqlite");
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       await expect(
@@ -720,6 +812,7 @@ describe("Codebase Memory integration", () => {
       ].join("\n"),
       "utf8",
     );
+    writeQueryLine("command approval policy");
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       await expect(
@@ -745,6 +838,7 @@ describe("Codebase Memory integration", () => {
       "export const terms = 'alpha beta gamma delta epsilon zeta theta kappa';\n",
       "utf8",
     );
+    writeQueryLine("alpha beta gamma delta epsilon zeta theta kappa missingterm");
     const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
     try {
       await expect(
@@ -1807,6 +1901,11 @@ async function runFreshMain(
     logSpy.mockRestore();
     stderrSpy.mockRestore();
   }
+}
+
+/** Gives backend code search a line it could match: the query's words in order, in a file outside implementation source so working-tree coverage stays as the test arranged it. */
+function writeQueryLine(query: string): void {
+  writeFileSync(path.join(workDir, "NOTES.md"), `${query}\n`, "utf8");
 }
 
 function readIndexCalls(): unknown[] {

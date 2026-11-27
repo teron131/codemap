@@ -1,5 +1,5 @@
 /** One operation's import resolution for both language families, limited to targets inside the inspected file inventory. */
-import { type FileMetrics, PYTHON_SUFFIXES, type TypeScriptImport } from "../scanner/index.js";
+import { type FileImports, PYTHON_SUFFIXES, type TypeScriptImport } from "../scanner/index.js";
 import {
   pythonImportTargets,
   type PythonModuleIndex,
@@ -21,7 +21,7 @@ export class ImportResolver {
   }
 
   /** Sorted project-relative paths of the inventoried files that `metrics`' file imports or re-exports. */
-  targets(metrics: FileMetrics): string[] {
+  targets(metrics: FileImports): string[] {
     return PYTHON_SUFFIXES.has(metrics.suffix)
       ? pythonImportTargets(metrics, this.filePaths, this.pythonModules)
       : typescriptImportTargets(metrics, this.typescript);

@@ -1,5 +1,6 @@
-/** Per-call child that `transport.ts` runs synchronously. It drives the official async MCP client and holds the project lock until the backend process has exited. */
-import { readFileSync, writeFileSync, writeSync } from "node:fs";
+/** Supervisor child that `transport.ts` runs for one backend session. It drives the official async MCP client, answers one request line at a time over one backend process, and holds the project lock until that process has exited. */
+import { writeFileSync, writeSync } from "node:fs";
+import { createInterface } from "node:readline";
 
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -7,25 +8,34 @@ import { ErrorCode, McpError } from "@modelcontextprotocol/sdk/types.js";
 
 import { CODEMAP_VERSION } from "../version.js";
 import { CHILD_RECOVERY_GRACE_MS, transferProjectLock } from "./cache.js";
+import type { SessionReply, SessionRequest } from "./transport.js";
+
+/** `exited` settles once the operating system has reaped the backend, and `stderr` holds what the backend wrote during the current request. */
+type Connection = {
+  client: Client;
+  transport: StdioClientTransport;
+  exited: Promise<void>;
+  stderr: string;
+};
 
 const childArguments = process.argv.slice(2);
-if (childArguments.length !== 5) {
+if (childArguments.length !== 4) {
   writeFileSync(2, "Invalid Codebase Memory child supervisor arguments.\n");
   process.exit(64);
 }
-const [command, timeoutText, lockPath, token, parentPidText] = childArguments as [
-  string,
+const [command, lockPath, token, parentPidText] = childArguments as [
   string,
   string,
   string,
   string,
 ];
-const timeoutMs = Number(timeoutText);
 const parentPid = Number(parentPidText);
 const lock = lockPath ? { path: lockPath, token } : null;
 const sleepView = new Int32Array(new SharedArrayBuffer(4));
+let connection: Connection | null = null;
+let abortRequest: ((reason: unknown) => void) | null = null;
 
-/** Finishes writes to inherited non-blocking pipes before this short-lived worker can exit. */
+/** Finishes writes to inherited non-blocking pipes before this worker can exit. */
 function writeAll(fd: number, value: string): void {
   const buffer = Buffer.from(value);
   let offset = 0;
@@ -47,22 +57,84 @@ function writeAll(fd: number, value: string): void {
   }
 }
 
+/**
+ * Serves requests until stdin closes, which is how the parent ends the session and also what its death looks like, so a request already running still finishes before the backend is closed.
+ * Each request renews this process's claim on the lock for its own timeout, and the lock returns to the parent only after the backend has exited.
+ */
 async function run(): Promise<void> {
-  const request = JSON.parse(readFileSync(0, "utf8")) as {
-    name: string;
-    arguments: Record<string, unknown>;
-  };
+  const interrupt = () => abortRequest?.(new Error("Codebase Memory request interrupted."));
+  process.on("SIGTERM", interrupt);
+  process.on("SIGINT", interrupt);
+  try {
+    for await (const line of createInterface({ input: process.stdin })) {
+      writeAll(1, `${JSON.stringify(await answer(JSON.parse(line) as SessionRequest))}\n`);
+    }
+  } finally {
+    await disconnect();
+    if (lock !== null) {
+      transferProjectLock(lock, parentPid, null);
+    }
+  }
+}
+
+/** A failed request closes the backend, so the next request starts a fresh one. */
+async function answer(request: SessionRequest): Promise<SessionReply> {
   if (
     lock !== null &&
-    !transferProjectLock(lock, process.pid, Date.now() + timeoutMs + CHILD_RECOVERY_GRACE_MS)
+    !transferProjectLock(
+      lock,
+      process.pid,
+      Date.now() + request.timeoutMs + CHILD_RECOVERY_GRACE_MS,
+    )
   ) {
-    throw new Error("Codebase Memory cache lock ownership was lost before launch.");
+    return { ok: false, reason: "Codebase Memory cache lock ownership was lost before launch." };
   }
   const controller = new AbortController();
   const timeout = setTimeout(
     () => controller.abort(new Error("Codebase Memory request timed out.")),
-    timeoutMs,
+    request.timeoutMs,
   );
+  abortRequest = (reason) => controller.abort(reason);
+  const options = { signal: controller.signal, timeout: request.timeoutMs };
+  const failures: unknown[] = [];
+  let result: unknown;
+  try {
+    if (connection === null) {
+      connection = openConnection();
+      await connection.client.connect(connection.transport, options);
+    } else {
+      connection.stderr = "";
+    }
+    result = await connection.client.callTool(
+      { name: request.name, arguments: request.arguments },
+      undefined,
+      options,
+    );
+  } catch (error) {
+    // Read stderr only after the backend has exited: it can arrive after the stdout message that failed the call.
+    const closed = await disconnect();
+    failures.push(backendFailure(error, closed.stderr), ...closed.failures);
+  } finally {
+    clearTimeout(timeout);
+    abortRequest = null;
+  }
+  if (
+    lock !== null &&
+    !transferProjectLock(lock, process.pid, Date.now() + CHILD_RECOVERY_GRACE_MS)
+  ) {
+    failures.push(new Error("Codebase Memory cache lock ownership was lost after launch."));
+  }
+  return failures.length === 0
+    ? { ok: true, result }
+    : {
+        ok: false,
+        reason: failures
+          .map((failure) => (failure instanceof Error ? failure.message : String(failure)))
+          .join("; "),
+      };
+}
+
+function openConnection(): Connection {
   const transport = new StdioClientTransport({
     command,
     env: Object.fromEntries(
@@ -73,56 +145,34 @@ async function run(): Promise<void> {
     stderr: "pipe",
     maxBufferSize: 16 * 1024 * 1024,
   });
-  const exited = new Promise<void>((resolve) => {
-    transport.onclose = resolve;
-  });
-  const client = new Client({ name: "codemap", version: CODEMAP_VERSION });
-  let stderr = "";
+  const opened: Connection = {
+    client: new Client({ name: "codemap", version: CODEMAP_VERSION }),
+    transport,
+    exited: new Promise<void>((resolve) => {
+      transport.onclose = resolve;
+    }),
+    stderr: "",
+  };
   transport.stderr?.on("data", (chunk: Buffer) => {
-    stderr = (stderr + chunk.toString()).slice(-64 * 1024);
+    opened.stderr = (opened.stderr + chunk.toString()).slice(-64 * 1024);
   });
-  client.onerror = (error) => controller.abort(error);
-  const terminate = () => controller.abort(new Error("Codebase Memory request interrupted."));
-  process.once("SIGTERM", terminate);
-  process.once("SIGINT", terminate);
-  let result: unknown;
-  let callFailure: { error: unknown } | null = null;
+  opened.client.onerror = (error) => abortRequest?.(error);
+  return opened;
+}
+
+/** Closes the backend, if one is open, and waits for the operating system to reap it, because SDK close can return immediately after SIGKILL. */
+async function disconnect(): Promise<{ stderr: string; failures: unknown[] }> {
+  const closing = connection;
+  connection = null;
+  if (closing === null) {
+    return { stderr: "", failures: [] };
+  }
   const failures: unknown[] = [];
-  try {
-    await client.connect(transport, { signal: controller.signal, timeout: timeoutMs });
-    result = await client.callTool(request, undefined, {
-      signal: controller.signal,
-      timeout: timeoutMs,
-    });
-  } catch (error) {
-    callFailure = { error };
-  } finally {
-    clearTimeout(timeout);
-    await client.close().catch((error: unknown) => {
-      failures.push(error);
-    });
-    // SDK close can return immediately after SIGKILL; retain the lock until the OS reaps the backend.
-    await exited;
-    // Read only now: the backend's stderr can arrive after the stdout message that failed the call.
-    if (callFailure !== null) {
-      failures.unshift(backendFailure(callFailure.error, stderr));
-    }
-    process.removeListener("SIGTERM", terminate);
-    process.removeListener("SIGINT", terminate);
-    if (lock !== null && !transferProjectLock(lock, parentPid, null)) {
-      failures.push(new Error("Codebase Memory cache lock ownership was lost after launch."));
-    }
-  }
-  if (failures.length === 1) {
-    throw failures[0];
-  }
-  if (failures.length > 1) {
-    throw new AggregateError(
-      failures,
-      failures.map((error) => (error instanceof Error ? error.message : String(error))).join("; "),
-    );
-  }
-  writeAll(1, `${JSON.stringify(result)}\n`);
+  await closing.client.close().catch((error: unknown) => {
+    failures.push(error);
+  });
+  await closing.exited;
+  return { stderr: closing.stderr, failures };
 }
 
 /**

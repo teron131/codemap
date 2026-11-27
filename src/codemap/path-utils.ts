@@ -1,4 +1,5 @@
-/** Path helpers shared across modules: existence predicates, `~` expansion, symlink resolution, and segment depth and containment for project-relative paths. */
+/** Path helpers shared across modules: existence predicates, `~` expansion, symlink resolution, the Git checkout around a directory, and segment depth and containment for project-relative paths. */
+import { spawnSync } from "node:child_process";
 import { realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -37,6 +38,15 @@ export function canonicalPath(root: string): string {
   } catch {
     return path.resolve(root);
   }
+}
+
+/** The top directory of the Git checkout holding `directory`; null outside a checkout or when Git cannot run. */
+export function gitCheckoutRoot(directory: string): string | null {
+  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
+    cwd: directory,
+    encoding: "utf8",
+  });
+  return result.status === 0 && result.stdout.trim() ? result.stdout.trim() : null;
 }
 
 /** Counts the non-empty `/`-separated segments of a project-relative path. */

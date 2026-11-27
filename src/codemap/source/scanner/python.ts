@@ -124,6 +124,17 @@ export const PYTHON_SCAN_RULES: AstGrepRule[] = Object.entries({
   main_guard: { kind: "comparison_operator", regex: "__main__" },
 }).map(([id, rule]) => ({ id: `python.${id}`, language: "python", rule }));
 
+/** The rules `collectImport` reads, for a scan that needs each file's imports alone. */
+export const PYTHON_IMPORT_RULES: AstGrepRule[] = PYTHON_SCAN_RULES.filter((rule) =>
+  [
+    "python.import",
+    "python.import_from",
+    "python.import_name",
+    "python.import_alias",
+    "python.import_wildcard",
+  ].includes(rule.id),
+);
+
 /** Builds one file's record from its source and the matches of `PYTHON_SCAN_RULES`. */
 export function pythonFileMetrics(
   filePath: string,

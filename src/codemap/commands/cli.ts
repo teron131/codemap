@@ -1,4 +1,4 @@
-/** Builds the commander program and runs it with stdout captured, so the output budget applies once to the whole output. */
+/** Builds the commander program and runs it with stdout captured, so the output policy applies once to the whole output. */
 import { Command, CommanderError } from "commander";
 
 import { codebaseMemoryOutage } from "../codebase-memory/index.js";
@@ -6,7 +6,7 @@ import { CODEMAP_VERSION } from "../version.js";
 import { addBackendParsers, addIndexParser, backendReasonLines } from "./backend.js";
 import { addInspectParser } from "./inspect.js";
 import { PROJECT_ROOT_HELP } from "./options.js";
-import { applyOutputBudget } from "./output.js";
+import { applyOutputPolicy, escapeTerminalControls } from "./output.js";
 import { addSearchParser } from "./search.js";
 import { addSignalsParser } from "./signals.js";
 import { addSummaryParser } from "./summary.js";
@@ -58,7 +58,7 @@ export async function dispatch(program: Command, argv: string[]): Promise<number
   }
 }
 
-/** Buffers everything written to stdout during dispatch, then writes it once through `applyOutputBudget`; budget notices go to stderr. */
+/** Buffers everything written to stdout during dispatch, then writes it once through `applyOutputPolicy`; budget notices go to stderr, which passes through as it is written with its control characters escaped. */
 export async function main(argv: string[] = process.argv): Promise<number> {
   const chunks: Buffer[] = [];
   const stdoutWrite = process.stdout.write;
@@ -74,15 +74,27 @@ export async function main(argv: string[] = process.argv): Promise<number> {
     done?.();
     return true;
   }) as typeof process.stdout.write;
+  const stderrWrite = process.stderr.write;
+  const writeStderr = stderrWrite.bind(process.stderr);
+  process.stderr.write = ((
+    chunk: string | Uint8Array,
+    encodingOrCallback?: BufferEncoding | (() => void),
+    callback?: () => void,
+  ): boolean => {
+    const text = typeof chunk === "string" ? chunk : Buffer.from(chunk).toString("utf8");
+    const done = typeof encodingOrCallback === "function" ? encodingOrCallback : callback;
+    return writeStderr(escapeTerminalControls(text), done);
+  }) as typeof process.stderr.write;
 
   let exitCode: number;
   try {
     exitCode = await dispatch(buildParser(), normalizedArgv(argv));
   } finally {
     process.stdout.write = stdoutWrite;
+    process.stderr.write = stderrWrite;
   }
 
-  const bounded = applyOutputBudget(Buffer.concat(chunks).toString("utf8"));
+  const bounded = applyOutputPolicy(Buffer.concat(chunks).toString("utf8"));
   if (bounded.output) {
     writeStdout(bounded.output);
   }

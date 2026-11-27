@@ -2,13 +2,14 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import { scanSyntax } from "../../ast-grep.js";
+import { type AstGrepMatch, type AstGrepRule, scanSyntaxChunks } from "../../ast-grep.js";
 import { PYTHON_SUFFIXES, TYPESCRIPT_SUFFIXES } from "./constants.js";
 import { relativePath } from "./discovery.js";
-import { createFileMetrics, type FileMetrics } from "./metrics.js";
-import { PYTHON_SCAN_RULES, pythonFileMetrics } from "./python.js";
+import { createFileMetrics, type FileImports, type FileMetrics } from "./metrics.js";
+import { PYTHON_IMPORT_RULES, PYTHON_SCAN_RULES, pythonFileMetrics } from "./python.js";
 import {
   MAX_FULL_SCAN_BYTES,
+  TYPESCRIPT_IMPORT_RULES,
   TYPESCRIPT_SCAN_RULES,
   TYPESCRIPT_SURFACE_RULES,
   typescriptFileMetrics,
@@ -18,6 +19,31 @@ import {
 export function scanFiles(
   filePaths: string[],
   { displayRoot }: { displayRoot: string },
+): FileMetrics[] {
+  return scan(filePaths, displayRoot, [...PYTHON_SCAN_RULES, ...TYPESCRIPT_SCAN_RULES], {
+    sparseMatches: false,
+  });
+}
+
+/** `scanFiles` for a caller that reads only imports: the same import facts per path, from the few rules that match them, so a whole tree costs a fraction of its full scan. */
+export function scanImports(
+  filePaths: string[],
+  { displayRoot }: { displayRoot: string },
+): FileImports[] {
+  return scan(filePaths, displayRoot, [...PYTHON_IMPORT_RULES, ...TYPESCRIPT_IMPORT_RULES], {
+    sparseMatches: true,
+  });
+}
+
+export function scanFile(filePath: string, { displayRoot }: { displayRoot: string }): FileMetrics {
+  return scanFiles([filePath], { displayRoot })[0]!;
+}
+
+function scan(
+  filePaths: string[],
+  displayRoot: string,
+  rules: AstGrepRule[],
+  { sparseMatches }: { sparseMatches: boolean },
 ): FileMetrics[] {
   const sources = new Map<string, string>();
   const fullScan: string[] = [];
@@ -38,23 +64,38 @@ export function scanFiles(
     const surface = !python && Buffer.byteLength(source, "utf8") > MAX_FULL_SCAN_BYTES;
     (surface ? surfaceScan : fullScan).push(filePath);
   }
-  const matches = scanSyntax(fullScan, [...PYTHON_SCAN_RULES, ...TYPESCRIPT_SCAN_RULES]);
-  for (const [filePath, fileMatches] of scanSyntax(surfaceScan, TYPESCRIPT_SURFACE_RULES)) {
-    matches.set(filePath, fileMatches);
+  const fileMetrics = (filePath: string, matches: AstGrepMatch[]): FileMetrics => {
+    const input = {
+      relPath: relativePath(filePath, { displayRoot }),
+      source: sources.get(filePath)!,
+      matches,
+    };
+    return PYTHON_SUFFIXES.has(path.extname(filePath))
+      ? pythonFileMetrics(filePath, input)
+      : typescriptFileMetrics(filePath, input);
+  };
+  const metricsByPath = new Map<string, FileMetrics>();
+  for (const [files, fileRules, options] of [
+    [fullScan, rules, { sparseMatches }],
+    [surfaceScan, TYPESCRIPT_SURFACE_RULES, {}],
+  ] as const) {
+    for (const chunk of scanSyntaxChunks(files, fileRules, options)) {
+      for (const [filePath, matches] of chunk) {
+        metricsByPath.set(filePath, fileMetrics(filePath, matches));
+      }
+    }
   }
   return filePaths.map((filePath) => {
-    const relPath = relativePath(filePath, { displayRoot });
-    const source = sources.get(filePath);
-    if (source === undefined) {
-      return createFileMetrics({ path: filePath, relPath, suffix: path.extname(filePath) });
+    const record = metricsByPath.get(filePath);
+    if (record !== undefined) {
+      return record;
     }
-    const scanned = { relPath, source, matches: matches.get(filePath) ?? [] };
-    return PYTHON_SUFFIXES.has(path.extname(filePath))
-      ? pythonFileMetrics(filePath, scanned)
-      : typescriptFileMetrics(filePath, scanned);
+    return sources.has(filePath)
+      ? fileMetrics(filePath, [])
+      : createFileMetrics({
+          path: filePath,
+          relPath: relativePath(filePath, { displayRoot }),
+          suffix: path.extname(filePath),
+        });
   });
-}
-
-export function scanFile(filePath: string, { displayRoot }: { displayRoot: string }): FileMetrics {
-  return scanFiles([filePath], { displayRoot })[0]!;
 }

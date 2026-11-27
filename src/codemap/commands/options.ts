@@ -1,10 +1,9 @@
 /** Options shared by every command, and resolution of the project root they name. `--project-root` is accepted globally and per command, and handlers prefer the command's own value. */
-import { spawnSync } from "node:child_process";
 import path from "node:path";
 
 import { type Command, InvalidArgumentError } from "commander";
 
-import { expandUser, isDirectory } from "../path-utils.js";
+import { expandUser, gitCheckoutRoot, isDirectory } from "../path-utils.js";
 
 export const DEFAULT_ROW_LIMIT = 1_000;
 
@@ -23,7 +22,8 @@ export function resolveProjectRoot(
   rootOptions: ProjectRootOptions = {},
 ): string {
   const raw = options.projectRoot ?? rootOptions.projectRoot;
-  let root = raw === undefined ? nearestGitRoot(process.cwd()) : expandUser(raw);
+  let root =
+    raw === undefined ? (gitCheckoutRoot(process.cwd()) ?? process.cwd()) : expandUser(raw);
   if (!path.isAbsolute(root)) {
     root = path.resolve(process.cwd(), root);
   }
@@ -31,17 +31,6 @@ export function resolveProjectRoot(
     throw new Error(`Project root is not a directory: ${root}`);
   }
   return root;
-}
-
-function nearestGitRoot(cwd: string): string {
-  const result = spawnSync("git", ["rev-parse", "--show-toplevel"], {
-    cwd,
-    encoding: "utf8",
-  });
-  if (result.status === 0 && result.stdout.trim()) {
-    return result.stdout.trim();
-  }
-  return cwd;
 }
 
 /** Reads a parsed or programmatic limit option, falling back when it is absent or not numeric. */

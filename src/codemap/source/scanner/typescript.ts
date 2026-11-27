@@ -40,6 +40,10 @@ export const TYPESCRIPT_SCAN_RULES: AstGrepRule[] = GRAMMARS.flatMap((grammar) =
 export const TYPESCRIPT_SURFACE_RULES: AstGrepRule[] = GRAMMARS.flatMap((grammar) =>
   typescriptRules(grammar, { surface: true }),
 );
+/** The rules behind a file's import and re-export targets, for a scan that needs those alone. */
+export const TYPESCRIPT_IMPORT_RULES: AstGrepRule[] = TYPESCRIPT_SCAN_RULES.filter((rule) =>
+  ["ts.import", "ts.require", "ts.export", "ts.export_source"].includes(rule.id),
+);
 
 /** Builds one file's record from its source and the matches of `TYPESCRIPT_SCAN_RULES`, or of `TYPESCRIPT_SURFACE_RULES` for a file above `MAX_FULL_SCAN_BYTES`. */
 export function typescriptFileMetrics(

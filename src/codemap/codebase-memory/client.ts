@@ -1,4 +1,4 @@
-/** Owns one fresh backend snapshot per project operation and attributes backend failures to its lifecycle. */
+/** Owns one fresh backend snapshot and one backend session per project operation, and attributes backend failures to its lifecycle. */
 import { nonblankString, numberField, recordValue } from "../json-utils.js";
 import { canonicalPath } from "../path-utils.js";
 import {
@@ -8,7 +8,7 @@ import {
   releaseProjectLock,
 } from "./cache.js";
 import {
-  callTool,
+  BackendSession,
   type CodebaseMemoryToolOptions,
   type CodebaseMemoryToolResult,
 } from "./transport.js";
@@ -24,6 +24,7 @@ type ActiveCodebaseMemoryOperation = {
   lock: CodebaseMemoryLock;
   project: CodebaseMemoryReadyProject | null;
   root: string;
+  session: BackendSession;
 };
 
 type CodebaseMemoryRefreshResult =
@@ -78,7 +79,12 @@ export function withFreshCodebaseMemoryProject<T>(
     firstUnreachedReason ??= reason;
     return null;
   }
-  const active: ActiveCodebaseMemoryOperation = { lock, project: null, root: resolvedRoot };
+  const active: ActiveCodebaseMemoryOperation = {
+    lock,
+    project: null,
+    root: resolvedRoot,
+    session: new BackendSession(lock),
+  };
   activeOperations.push(active);
   try {
     const refresh = refreshProject(resolvedRoot);
@@ -93,6 +99,7 @@ export function withFreshCodebaseMemoryProject<T>(
     return runSynchronousProjectOperation(project, operation);
   } finally {
     activeOperations.pop();
+    active.session.close();
     releaseProjectLock(lock.path, lock.token);
   }
 }
@@ -186,7 +193,7 @@ function refreshProject(root: string): CodebaseMemoryRefreshResult {
   };
 }
 
-/** Calls the backend and attributes nested failures to the active project operation. */
+/** Calls the backend through the active project operation's session and attributes failures to that operation; outside an operation, the call gets a session of its own. */
 export function callCodebaseMemoryTool(
   name: string,
   args: Record<string, unknown>,
@@ -196,13 +203,19 @@ export function callCodebaseMemoryTool(
     return { ok: false, reason: "disabled" };
   }
   const active = activeOperations.at(-1);
-  const result = callTool(name, args, options, active?.lock);
-  if (active !== undefined) {
-    if (result.ok) {
-      failureReasons.delete(active.root);
-    } else {
-      failureReasons.set(active.root, readableToolReason(result.reason));
+  if (active === undefined) {
+    const session = new BackendSession();
+    try {
+      return session.callTool(name, args, options);
+    } finally {
+      session.close();
     }
+  }
+  const result = active.session.callTool(name, args, options);
+  if (result.ok) {
+    failureReasons.delete(active.root);
+  } else {
+    failureReasons.set(active.root, readableToolReason(result.reason));
   }
   return result;
 }

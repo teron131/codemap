@@ -1,9 +1,11 @@
-/** Enforces the final stdout ceiling while preserving complete text lines and valid JSON values. */
+/** Owns what finally reaches the terminal: control characters escaped, and stdout held to its size ceiling in complete text lines or one valid JSON value. */
 import { isRecord } from "../json-utils.js";
 
 const OUTPUT_TOKEN_LIMIT = 10_000;
 const BYTES_PER_ESTIMATED_TOKEN = 3;
 const OUTPUT_BYTE_LIMIT = OUTPUT_TOKEN_LIMIT * BYTES_PER_ESTIMATED_TOKEN;
+// What a terminal acts on instead of printing: every control character except tab and line feed, with a carriage return kept only as part of a line ending. `"a\u001b[2J\r\n"` → `"a\\x1b[2J\r\n"` in text.
+const TERMINAL_CONTROL = /[^\P{Cc}\t\n\r]|\r(?!\n)/gu;
 
 type OutputBudgetResult = {
   output: string;
@@ -21,16 +23,37 @@ type JsonArrayGroup = {
   target: unknown[];
 };
 
-/** Text output keeps whole lines and carries its truncation footer inline; JSON output stays one valid value and reports truncation in `notice` for stderr, keeping stdout jq-compatible. */
-export function applyOutputBudget(output: string): OutputBudgetResult {
-  if (fitsOutputBudget(output)) {
+/**
+ * Text output keeps whole lines and carries its truncation footer inline; JSON output stays one valid value and reports truncation in `notice` for stderr, keeping stdout jq-compatible.
+ * Control characters come out escaped either way: as `\xNN` in text, and as `\u00NN` in JSON, which leaves the value unchanged.
+ */
+export function applyOutputPolicy(output: string): OutputBudgetResult {
+  const hasControls = output.search(TERMINAL_CONTROL) !== -1;
+  if (!hasControls && fitsOutputBudget(output)) {
     return { output, notice: null };
   }
   const parsed = parseJsonOutput(output);
-  if (parsed !== null) {
-    return boundedJsonOutput(parsed.value);
+  if (parsed === null) {
+    const text = escapeTerminalControls(output);
+    return fitsOutputBudget(text) ? { output: text, notice: null } : boundedTextOutput(text);
   }
-  return boundedTextOutput(output);
+  // The budget rebuilds JSON from the parsed value, which would decode an escape again, so escaping comes last.
+  const bounded = fitsOutputBudget(output)
+    ? { output, notice: null }
+    : boundedJsonOutput(parsed.value);
+  return {
+    ...bounded,
+    output: bounded.output.replace(TERMINAL_CONTROL, (control) => `\\u${hexCode(control, 4)}`),
+  };
+}
+
+/** Text with every control character a terminal would act on shown as `\xNN` instead. */
+export function escapeTerminalControls(text: string): string {
+  return text.replace(TERMINAL_CONTROL, (control) => `\\x${hexCode(control, 2)}`);
+}
+
+function hexCode(character: string, width: number): string {
+  return character.charCodeAt(0).toString(16).padStart(width, "0");
 }
 
 /** Wraps the value so a stdout of `null` stays distinguishable from text that is not JSON. */

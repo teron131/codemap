@@ -1,8 +1,13 @@
-/** Bridges synchronous feature calls to the SDK worker and normalizes backend payloads and errors. */
-import { spawnSync } from "node:child_process";
+/** Bridges synchronous feature calls to one supervised backend session and normalizes backend payloads and errors. */
 import { homedir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  MessageChannel,
+  type MessagePort,
+  receiveMessageOnPort,
+  Worker,
+} from "node:worker_threads";
 
 import { arrayValue, isRecord, recordValue } from "../json-utils.js";
 import { codebaseMemoryCacheRoot, type CodebaseMemoryLock } from "./cache.js";
@@ -15,6 +20,23 @@ export type CodebaseMemoryToolOptions = {
   timeoutMs?: number;
 };
 
+/** One tool call as the supervisor child reads it from a line of stdin. */
+export type SessionRequest = { name: string; arguments: JsonObject; timeoutMs: number };
+
+/** The supervisor child's answer: the raw MCP tool result, or why the call failed. */
+export type SessionReply = { ok: true; result: unknown } | { ok: false; reason: string };
+
+export type SessionMessage = SessionRequest | "close";
+
+export type SessionWorkerData = {
+  port: MessagePort;
+  /** Set to 1 and notified once a reply is waiting on `port`. */
+  wake: Int32Array;
+  childArguments: string[];
+  cwd: string;
+  env: NodeJS.ProcessEnv;
+};
+
 const DEFAULT_COMMAND = "codebase-memory-mcp";
 const REQUEST_TIMEOUT_MS = 8_000;
 /**
@@ -23,57 +45,87 @@ const REQUEST_TIMEOUT_MS = 8_000;
  * The backend replies in compact text unless asked for JSON, and its byte ceiling, about 3,200 tokens by default, would cut rows that a call's own `limit` asked for; Codemap's output budget bounds what is printed.
  */
 const RESPONSE_ARGUMENTS = { format: "json", max_output_tokens: 1_000_000 } as const;
+/** `.js` in a build; `.ts` during development, when the worker thread and supervisor child load their source through tsx. */
+const MODULE_EXTENSION = path.extname(fileURLToPath(import.meta.url));
+const SOURCE_LOADER_ARGUMENTS =
+  MODULE_EXTENSION === ".ts" ? ["--import", import.meta.resolve("tsx")] : [];
 
-/** Blocks while a fresh supervisor child starts the backend, makes this one call, and exits; with `lock`, the child holds the lock until its backend has exited. */
-export function callTool(
-  name: string,
-  args: JsonObject,
-  options: CodebaseMemoryToolOptions,
-  lock?: CodebaseMemoryLock,
-): CodebaseMemoryToolResult {
-  const command = codebaseMemoryCommand();
-  const timeoutMs = options.timeoutMs ?? REQUEST_TIMEOUT_MS;
-  const result = spawnSync(
-    process.execPath,
-    [
-      ...lockedChildRuntimeArguments(),
-      command,
-      String(timeoutMs),
-      lock?.path ?? "",
-      lock?.token ?? "",
-      String(process.pid),
-    ],
-    {
+/**
+ * One supervisor child and, behind it, one backend process serving every call until `close`, because starting a backend costs more than most calls.
+ *
+ * Calls block the thread. With `lock`, the child holds the lock while it serves a call and hands it back only after its backend has exited, which `close` waits for.
+ */
+export class BackendSession {
+  private readonly port: MessagePort;
+  private readonly wake = new Int32Array(new SharedArrayBuffer(4));
+  private readonly worker: Worker;
+
+  constructor(lock?: CodebaseMemoryLock) {
+    const { port1, port2 } = new MessageChannel();
+    this.port = port1;
+    const workerData: SessionWorkerData = {
+      port: port2,
+      wake: this.wake,
+      childArguments: [
+        ...SOURCE_LOADER_ARGUMENTS,
+        fileURLToPath(new URL(`./locked-child${MODULE_EXTENSION}`, import.meta.url)),
+        codebaseMemoryCommand(),
+        lock?.path ?? "",
+        lock?.token ?? "",
+        String(process.pid),
+      ],
       // Outside the project, so the backend's own watcher and auto-indexing cannot race the explicit refresh.
       cwd: homedir(),
       env: codebaseMemoryChildEnv(),
-      input: JSON.stringify({ name, arguments: { ...args, ...RESPONSE_ARGUMENTS } }),
-      encoding: "utf8",
-      maxBuffer: 16 * 1024 * 1024,
-    },
-  );
-  if (result.error !== undefined) {
-    return { ok: false, reason: result.error.message };
+    };
+    this.worker = new Worker(new URL(`./session-worker${MODULE_EXTENSION}`, import.meta.url), {
+      workerData,
+      transferList: [port2],
+      // Without the option a worker inherits this process's own flags.
+      ...(SOURCE_LOADER_ARGUMENTS.length > 0 ? { execArgv: SOURCE_LOADER_ARGUMENTS } : {}),
+    });
+    this.worker.unref();
   }
-  if (result.status !== 0 && result.status !== null) {
-    return { ok: false, reason: result.stderr.trim() || `exit ${result.status}` };
+
+  callTool(
+    name: string,
+    args: JsonObject,
+    options: CodebaseMemoryToolOptions = {},
+  ): CodebaseMemoryToolResult {
+    const reply = this.exchange({
+      name,
+      arguments: { ...args, ...RESPONSE_ARGUMENTS },
+      timeoutMs: options.timeoutMs ?? REQUEST_TIMEOUT_MS,
+    });
+    if (!reply.ok) {
+      return reply;
+    }
+    const resultError = toolResultError(reply.result);
+    if (resultError !== null) {
+      return { ok: false, reason: resultError };
+    }
+    const payload = toolPayload(reply.result);
+    const payloadError = toolPayloadError(payload);
+    if (payloadError !== null) {
+      return { ok: false, reason: payloadError };
+    }
+    return { ok: true, value: expandTables(payload) };
   }
-  let response: unknown;
-  try {
-    response = JSON.parse(result.stdout);
-  } catch {
-    return { ok: false, reason: "missing tool response" };
+
+  /** Returns once the supervisor child has exited, which it does only after its backend has. */
+  close(): void {
+    this.exchange("close");
+    this.port.close();
+    void this.worker.terminate();
   }
-  const resultError = toolResultError(response);
-  if (resultError !== null) {
-    return { ok: false, reason: resultError };
+
+  /** Blocks until the worker thread has posted its reply, which it does before waking this thread; the supervisor child enforces each call's timeout. */
+  private exchange(message: SessionMessage): SessionReply {
+    Atomics.store(this.wake, 0, 0);
+    this.port.postMessage(message);
+    Atomics.wait(this.wake, 0, 0);
+    return receiveMessageOnPort(this.port)?.message;
   }
-  const payload = toolPayload(response);
-  const payloadError = toolPayloadError(payload);
-  if (payloadError !== null) {
-    return { ok: false, reason: payloadError };
-  }
-  return { ok: true, value: expandTables(payload) };
 }
 
 /** A symbol's own name, the segment after the last dot of its backend qualified name: `pkg.mod.Client.run` → `run`. */
@@ -115,13 +167,6 @@ function expandTables(value: unknown): unknown {
           });
         });
   return { ...rest, rows: tableRows };
-}
-
-/** Locates the compiled supervisor, or loads its TypeScript source during development. */
-function lockedChildRuntimeArguments(): string[] {
-  const extension = path.extname(fileURLToPath(import.meta.url));
-  const childPath = fileURLToPath(new URL(`./locked-child${extension}`, import.meta.url));
-  return extension === ".ts" ? ["--import", import.meta.resolve("tsx"), childPath] : [childPath];
 }
 
 /** Resolves path-shaped command overrides before moving the child away from the project cwd. */

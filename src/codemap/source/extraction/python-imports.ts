@@ -1,13 +1,13 @@
 /** Resolves Python import statements to project-relative source paths. */
 import path from "node:path";
 
-import type { FileMetrics } from "../scanner/index.js";
+import type { FileImports } from "../scanner/index.js";
 
 export type PythonModuleIndex = Map<string, string[]>;
 
 /** `from pkg import name` points at the `pkg.name` submodule when any imported name is one, and at `pkg` otherwise. */
 export function pythonImportTargets(
-  metrics: FileMetrics,
+  metrics: FileImports,
   filePaths: Set<string>,
   moduleIndex: PythonModuleIndex,
 ): string[] {

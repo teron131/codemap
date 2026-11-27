@@ -17,6 +17,12 @@ export {
   isSupportedSourcePath,
   isTestPath,
 } from "./path-policy.js";
-export type { FileMetrics, FunctionSpan, SourceCall, TypeScriptImport } from "./metrics.js";
+export type {
+  FileImports,
+  FileMetrics,
+  FunctionSpan,
+  SourceCall,
+  TypeScriptImport,
+} from "./metrics.js";
 export { createFileMetrics, definitionIdentifier, sourceLineCount } from "./metrics.js";
-export { scanFile, scanFiles } from "./scan-file.js";
+export { scanFile, scanFiles, scanImports } from "./scan-file.js";

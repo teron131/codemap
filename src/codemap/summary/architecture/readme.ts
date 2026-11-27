@@ -1,11 +1,12 @@
 /** Selects README purpose and outline from parsed Markdown and embedded HTML structure. */
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 
 import type { Nodes } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { type DefaultTreeAdapterTypes, parseFragment } from "parse5";
 
+import { gitCheckoutRoot } from "../../path-utils.js";
 import type { ReadmeSection } from "../schema.js";
 const README_CONTENT_SECTIONS = 2;
 const README_NAMES = ["README.md", "readme.md", "README.rst"];
@@ -81,13 +82,29 @@ function markdownBlocks(text: string): Block[] {
   });
 }
 
-/** Parses `README.rst` with the Markdown parser too, so only its plain-text and setext-heading subset is understood. */
+/**
+ * Parses `README.rst` with the Markdown parser too, so only its plain-text and setext-heading subset is understood.
+ * A README that is a link is read only while its target stays in `root` or in the Git checkout around it: a repository could otherwise have the opening of any readable file printed.
+ */
 export function readmeSummary(root: string): ReadmeSection[] {
   for (const name of README_NAMES) {
     const file = path.join(root, name);
-    if (existsSync(file)) return readmeSummaryFromText(readFileSync(file, "utf8"));
+    if (existsSync(file) && staysInCheckout(file, root)) {
+      return readmeSummaryFromText(readFileSync(file, "utf8"));
+    }
   }
   return [];
+}
+
+function staysInCheckout(file: string, root: string): boolean {
+  const target = realpathSync(file);
+  const holdsTarget = (directory: string): boolean => {
+    const relative = path.relative(realpathSync(directory), target);
+    return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+  };
+  if (holdsTarget(root)) return true;
+  const checkout = gitCheckoutRoot(root);
+  return checkout !== null && holdsTarget(checkout);
 }
 
 /** Projects visible Markdown text while excluding image decoration and preserving soft line breaks. */
