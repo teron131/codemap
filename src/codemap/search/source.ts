@@ -26,6 +26,7 @@ import {
   ripgrepMatches,
   ripgrepOwnerFiles,
 } from "./ripgrep.js";
+import { targetFiles } from "./structural-targets.js";
 import { type SyntaxMatch, type SyntaxRuleConfig, SyntaxSearch } from "./structural.js";
 
 const IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
@@ -421,7 +422,7 @@ function astGrepSymbolMatches(
   { limit, paths }: { limit: number; paths: string[] },
 ): SourceMatch[][] {
   const groups: SourceMatch[][] = symbols.map(() => []);
-  const search = new SyntaxSearch(root, paths);
+  const search = new SyntaxSearch(root, targetFiles(root, paths));
   const prefilter = new RegExp(symbols.map(escapeRegExp).join("|"));
   for (const [language, kinds] of Object.entries(SYMBOL_KINDS_BY_LANGUAGE)) {
     const matches = search.matchRules(

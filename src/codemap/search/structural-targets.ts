@@ -14,6 +14,7 @@ export const SYNTAX_SUFFIXES_BY_LANGUAGE: Record<string, Set<string>> = {
   typescript: new Set([".cts", ".mts", ".ts", ".tsx"]),
 };
 
+// Disjoint, unlike `SYNTAX_SUFFIXES_BY_LANGUAGE`, where a named `typescript` or `javascript` also accepts `.tsx` or `.jsx`: a file inferred under two languages would be reported twice.
 const INFERRED_SYNTAX_LANGUAGES = [
   { language: "typescript", suffixes: new Set([".cts", ".mts", ".ts"]) },
   { language: "tsx", suffixes: new Set([".tsx"]) },
@@ -22,7 +23,7 @@ const INFERRED_SYNTAX_LANGUAGES = [
   { language: "python", suffixes: new Set([".py"]) },
 ];
 
-/** No paths means the whole root; paths that do not exist contribute no files, while paths outside the root throw. */
+/** No paths means the whole root; paths that do not exist contribute no files, while paths outside the root throw. A file that several paths reach is listed once, where the first of them puts it. */
 export function targetFiles(root: string, paths: string[]): string[] {
   const files: string[] = [];
   for (const rawPath of paths.length > 0 ? paths : ["."]) {
@@ -34,7 +35,7 @@ export function targetFiles(root: string, paths: string[]): string[] {
         : [];
     files.push(...candidates.filter((candidate) => shouldScanAstGrepFile(candidate, root)));
   }
-  return files;
+  return [...new Set(files)];
 }
 
 function shouldScanAstGrepFile(filePath: string, root: string): boolean {
@@ -93,12 +94,12 @@ function recursiveFiles(directory: string): string[] {
   return files;
 }
 
-/** Returns languages in a fixed TypeScript, TSX, JavaScript, JSX, Python order, which sets the order of search output. */
-export function languagesForFiles(files: string[]): string[] {
-  const suffixes = new Set(files.map((file) => path.extname(file)));
-  return INFERRED_SYNTAX_LANGUAGES.filter((candidate) =>
-    [...candidate.suffixes].some((suffix) => suffixes.has(suffix)),
-  ).map((candidate) => candidate.language);
+/** Gives each inferred language only its own files, in a fixed TypeScript, TSX, JavaScript, JSX, Python order, which sets the order of search output; a language without files is left out. */
+export function inferredTargets(files: string[]): Array<[language: string, files: string[]]> {
+  return INFERRED_SYNTAX_LANGUAGES.map(({ language, suffixes }): [string, string[]] => [
+    language,
+    files.filter((file) => suffixes.has(path.extname(file))),
+  ]).filter(([, ownFiles]) => ownFiles.length > 0);
 }
 
 /** Returns root-relative paths, reading a relative path against the root first and the working directory second; absolute paths outside the root throw. */

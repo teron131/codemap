@@ -359,6 +359,40 @@ describe("search command handler", () => {
     }
   });
 
+  it("reports each match once when inferred languages share a file or target paths overlap", async () => {
+    // A `.ts` beside a `.tsx`, or a `.js` beside a `.jsx`, makes both languages of the pair inferred.
+    for (const suffix of ["ts", "tsx", "js", "jsx"]) {
+      writeFileSync(path.join(workDir, "src", `view.${suffix}`), `helper('${suffix}');\n`, "utf8");
+    }
+    const lanes: Array<[lane: string, ...args: string[]]> = [
+      ["calls", "helper"],
+      ["match", "--pattern", "helper($ARG)"],
+    ];
+    for (const [lane, ...args] of lanes) {
+      await expect(
+        dispatch(buildParser(), [
+          "node",
+          "codemap",
+          "search",
+          lane,
+          "--project-root",
+          workDir,
+          ...args,
+          "src",
+          "src/view.tsx",
+        ]),
+      ).resolves.toBe(0);
+
+      expect(logLines()).toEqual([
+        "src/view.ts:1:1: helper('ts')",
+        "src/view.tsx:1:1: helper('tsx')",
+        "src/view.js:1:1: helper('js')",
+        "src/view.jsx:1:1: helper('jsx')",
+      ]);
+      logSpy.mockClear();
+    }
+  });
+
   it("finds Python calls without ast-grep on PATH and keeps repeated same-line calls", async () => {
     writeFileSync(
       path.join(workDir, "src", "calls.py"),

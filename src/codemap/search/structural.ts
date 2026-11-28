@@ -12,11 +12,7 @@ import {
 import { recordValue } from "../json-utils.js";
 import { TYPESCRIPT_LANG_BY_SUFFIX } from "../source/scanner/index.js";
 import { escapeRegExp } from "../text-utils.js";
-import {
-  languagesForFiles,
-  SYNTAX_SUFFIXES_BY_LANGUAGE,
-  targetFiles,
-} from "./structural-targets.js";
+import { inferredTargets, SYNTAX_SUFFIXES_BY_LANGUAGE, targetFiles } from "./structural-targets.js";
 
 export type SyntaxMatch = {
   engine: "ast-grep";
@@ -64,24 +60,35 @@ export async function searchRuleMatches(
   paths: string[],
 ): Promise<SyntaxMatch[]> {
   const rule = await loadRule(rulePath);
-  return new SyntaxSearch(root, paths).matches(
+  return new SyntaxSearch(root, targetFiles(root, paths)).matches(
     String(rule.language ?? ""),
     matchConfigFromRule(rule),
   );
 }
 
-/** Reuses one target inventory across a group of related rules, reading each file at most once. */
+/** Reuses one ordered target inventory across a group of related rules, reading each file at most once. */
 export class SyntaxSearch {
-  private files: string[] | undefined;
   private readonly texts = new Map<string, string | null>();
 
   constructor(
     private readonly root: string,
-    private readonly paths: string[],
+    private readonly files: string[],
   ) {}
 
-  languages(): string[] {
-    return languagesForFiles(this.targetFiles());
+  /** One search per language to run. A named language searches every target, so `typescript` also covers `.tsx` and `javascript` `.jsx`; with none named, each inferred language searches only its own files, so no file is reported under two of them. */
+  static byLanguage(
+    root: string,
+    paths: string[],
+    language: string | undefined,
+  ): Array<[language: string, search: SyntaxSearch]> {
+    const files = targetFiles(root, paths);
+    if (language) {
+      return [[language, new SyntaxSearch(root, files)]];
+    }
+    return inferredTargets(files).map(([inferred, ownFiles]) => [
+      inferred,
+      new SyntaxSearch(root, ownFiles),
+    ]);
   }
 
   /** `prefilter` skips files whose text cannot match before the CLI parses them; throws `AstGrepRuleError` when the CLI rejects the rule or its language. */
@@ -140,7 +147,7 @@ export class SyntaxSearch {
   /** A language with known suffixes searches only those files; any other language leaves the CLI to pick its files from the whole target set. */
   private languageFiles(language: string, prefilter?: RegExp): string[] {
     const suffixes = SYNTAX_SUFFIXES_BY_LANGUAGE[language];
-    return this.targetFiles().filter(
+    return this.files.filter(
       (filePath) =>
         (suffixes === undefined || suffixes.has(path.extname(filePath))) &&
         (prefilter === undefined || prefilter.test(this.text(filePath) ?? "")),
@@ -158,10 +165,6 @@ export class SyntaxSearch {
       endColumn: match.endColumn + 1,
       lines: contextLines(splitLines(this.text(filePath) ?? ""), match.startLine, match.endLine),
     };
-  }
-
-  private targetFiles(): string[] {
-    return (this.files ??= targetFiles(this.root, this.paths));
   }
 
   /** Null for an unreadable file, which then matches nothing. */

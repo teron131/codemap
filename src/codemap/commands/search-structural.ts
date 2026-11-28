@@ -98,15 +98,14 @@ export function addSearchRuleParser(command: Command): void {
 function commandSearchMatch(options: SearchMatchOptions): number {
   const root = resolveProjectRoot(options);
   const paths = resolveTargetPaths(root, options.paths ?? []);
-  const search = new SyntaxSearch(root, paths);
-  const languages = options.lang ? [options.lang] : search.languages();
-  if (languages.length === 0) {
+  const searches = SyntaxSearch.byLanguage(root, paths, options.lang);
+  if (searches.length === 0) {
     printNoSyntaxTargets(paths);
     return 1;
   }
   const matches = [];
   let searchedLanguages = 0;
-  for (const language of languages) {
+  for (const [language, search] of searches) {
     try {
       matches.push(...search.patternMatches(language, options.pattern));
       searchedLanguages += 1;
@@ -135,14 +134,13 @@ function commandSearchCalls(options: SearchCallsOptions): number {
   }
   const root = resolveProjectRoot(options);
   const paths = resolveTargetPaths(root, options.paths ?? []);
-  const search = new SyntaxSearch(root, paths);
-  const languages = options.lang ? [options.lang] : search.languages();
-  if (languages.length === 0) {
+  const searches = SyntaxSearch.byLanguage(root, paths, options.lang);
+  if (searches.length === 0) {
     printNoSyntaxTargets(paths);
     return 1;
   }
   const matches = [];
-  for (const language of languages) {
+  for (const [language, search] of searches) {
     const languageMatches = callMatches(search, language, options.name);
     if (languageMatches === null) {
       console.log(

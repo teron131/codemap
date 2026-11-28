@@ -28,6 +28,8 @@ Once the commands stabilized, Codemap became a globally installable npm CLI with
 
 A later performance pass gave backend lifecycle, cache locking, transport, and output budgeting their own modules and shared parsing within each operation, without changing output. Reuse within an operation is the first place to look for wasted work; each command still rediscovers fresh evidence.
 
+Codemap was then ported to Rust as one binary with the ast-grep grammars linked in, checked row for row against the TypeScript build and several times faster with the backend off. The port is kept on the `rust` branch and released as `v0.15.0`, and `main` returned to TypeScript: a second toolchain to set up on every machine and Unix-only process handling that leaves out Windows cost more than the speed returned, since the backend's index refresh, which the port does not shorten, dominates graph-backed commands.
+
 ## Settled Direction
 
 - Do not add persistent Codemap data to the inspected repository.

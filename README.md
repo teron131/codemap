@@ -74,6 +74,8 @@ codemap --help
 
 Agents use the companion skill in [`skills/codemap/SKILL.md`](skills/codemap/SKILL.md) for when to run each command and how to read its output. Copy `skills/codemap/` into the agent's skills directory, and again whenever it changes.
 
+The [`rust` branch](https://github.com/teron131/codemap/tree/rust) holds a Rust port of Codemap as one binary, several times faster with the backend off and published ready-built for macOS and Linux as release `v0.15.0`. It takes a Rust toolchain to change and has no Windows build, so `main` stays on TypeScript.
+
 ## Output
 
 The form of a result is part of its content. A heading names what was selected and its row fields' order, as in `## Most Called — symbol · location · share of all calls`. Rows carry their evidence source: `ast-grep`, `regex`, or `rg` for the working tree, and a `Codebase Memory ... matches:` block for the backend. Lines starting `backend:`, `coverage:`, `Fallback:`, or `hidden tests:` say what the evidence does not cover, and a closing `- ...` says more rows exist.
