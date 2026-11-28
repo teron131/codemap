@@ -1,0 +1,12 @@
+$ codemap search store --semantic
+exit 0
+--- stderr, 0 bytes
+--- stdout, 248 bytes
+Search: store
+
+Source matches:
+  Exact working-tree definition found; skipped backend semantic search.
+  - regex src/store/store.ts:5:1 [symbol]
+      export interface Store {
+  - regex src/index.ts:14:1 [symbol]
+      const store = createStore();

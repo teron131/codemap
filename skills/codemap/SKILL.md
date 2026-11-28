@@ -70,11 +70,11 @@ codemap search match --json --project-root <path> --lang <lang> --pattern '<patt
 codemap search rule --json --project-root <path> --rule <rule.yml> [paths...]
 ```
 
-`search calls` finds call-shaped matches such as `print(...)`, `logger.info(...)`, or `console.log(...)`: a bare method name matches any receiver, and a dotted target is exact. It stays syntax matching even when the backend is available, so it never traces callers, and it covers only JavaScript, TypeScript, and Python. JSON is compact `{total,matches}`, and at most 1,000 matches are selected unless `--limit` says otherwise.
+`search calls` finds call-shaped matches such as `print(...)`, `logger.info(...)`, or `useState<Theme>(...)`. A bare method name matches any receiver, and a dotted target selects that receiver chain. It stays syntax matching even when the backend is available, so it never traces callers, and it covers only JavaScript, TypeScript, and Python. JSON is compact `{total,matches}`, and at most 1,000 matches are selected unless `--limit` says otherwise.
 
 Scope `[paths...]` to known files or directories. Without `--lang`, calls and patterns infer languages from those targets; YAML rules declare their own. Single-quote patterns containing `$NAME` or `$$$ARGS` so the shell passes them literally.
 
-`search match` takes one pattern, and its JSON is an array of rows; `search rule` takes a reusable YAML rule, and its JSON wraps matches with rule metadata. Both cover every language the ast-grep CLI installed with Codemap supports, inferring JavaScript, TypeScript, and Python from file suffixes and needing `--lang` or the rule to name any other. A pattern matches as it would under `ast-grep run`, and a pattern or rule ast-grep rejects exits 2 with ast-grep's reason. Use raw ast-grep for rewrites, fixes, interactive authoring, parse dumps, or engine options Codemap does not expose.
+`search match` takes one pattern, and its JSON is an array of rows; `search rule` takes a reusable YAML rule, and its JSON wraps matches with rule metadata. Both cover every language the ast-grep engine built into Codemap supports, inferring JavaScript, TypeScript, and Python from file suffixes and needing `--lang` or the rule to name any other. A pattern matches as it would under `ast-grep run`, and a pattern or rule ast-grep rejects exits 2 with ast-grep's reason. Use raw ast-grep for rewrites, fixes, interactive authoring, parse dumps, or engine options Codemap does not expose.
 
 ## Inspect One Known Target
 
@@ -134,7 +134,7 @@ A focused section skips unrelated analysis, and only `top` and `all` query the b
 
 Treat extracted imports, functions, classes, containment, same-file call edges, and docstrings as syntax-level leads, not compiler facts. Start from likely entries such as `__main__.py`, `cli.py`, `main.py`, and `app.py`.
 
-Python parsing uses the ast-grep CLI installed with Codemap, so calls in comments or strings never become edges; dynamic dispatch still needs source verification. To locate definitions:
+Python parsing uses the ast-grep engine built into Codemap, so calls in comments or strings never become edges; dynamic dispatch still needs source verification. To locate definitions:
 
 ```sh
 codemap search match --project-root <path> --lang python --pattern 'def $NAME($$$ARGS): $$$BODY' [paths...]

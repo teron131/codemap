@@ -1,0 +1,13 @@
+$ codemap search import --limit 3
+exit 0
+--- stderr, 0 bytes
+--- stdout, 289 bytes
+Search: import
+
+Source matches:
+  - rg src/config/load.mts:3:1 [text]
+      import { readFileSync } from "node:fs";
+  - rg src/index.ts:5:1 [text]
+      import { startServer } from "./server/http.js";
+  - rg src/index.ts:6:1 [text]
+      import { createStore } from "@app/store/store.js";

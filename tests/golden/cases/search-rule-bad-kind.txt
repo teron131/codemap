@@ -1,0 +1,15 @@
+$ codemap search rule --rule rules/bad-kind.yml src
+exit 2
+--- stderr, 410 bytes
+ast-grep rejected the rule:
+Error: Cannot parse rule INLINE_RULES
+Help: The file is not a valid ast-grep rule. Please refer to doc and fix the error.
+See also: https://ast-grep.github.io/guide/rule-config.html
+
+✖ Caused by
+╰▻ Fail to parse yaml as Rule.
+╰▻ `rule` is not configured correctly.
+╰▻ Rule contains invalid kind matcher.
+╰▻ Invalid Kind
+╰▻ Kind `no_such_node_kind` is invalid.
+--- stdout, 0 bytes

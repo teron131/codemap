@@ -1,0 +1,5 @@
+$ codemap search calls formatName --limit 1 --json src/index.ts src/ui src/ui/Greeting.tsx
+exit 0
+--- stderr, 0 bytes
+--- stdout, 224 bytes
+{"total":2,"matches":[{"text":"formatName(\"app\")","range":{"start":{"line":15,"column":14},"end":{"line":15,"column":31}},"file":"src/index.ts","lines":"  console.log(formatName(\"app\"), VERSION);","engine":"ast-grep"}]}

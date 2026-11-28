@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1120" height="446" viewBox="0 0 1120 446" role="img" aria-labelledby="signals-title signals-desc">
   <!--
-    Evidence, from this repository:
+    Evidence, from this repository at v0.14.2, when it was TypeScript; the paths and names below are that tree's:
     - Rows: every Function and Method node Codebase Memory 0.12 holds for this repository (640), exported by export-functions.mjs and drawn in file order with name, file, start line, cognitive, complexity, lines, linear_scan_in_loop, and is_test; bar length is cognitive on one linear scale.
     - Filter: src/codemap/signals/codebase-memory.ts functionMetricsQuery reads functions and methods of supported suffixes and excludes is_test, and functionMetricRow drops rows whose file is gone, unsupported, generated, or a test path; here that is 34 functions under test/.
     - Order: the same query's ORDER BY, cognitive, then complexity, then lines, all descending, which compareFunctionMetrics repeats locally; the heading is render.ts functionMetricRankingTitle for backend-only rows.

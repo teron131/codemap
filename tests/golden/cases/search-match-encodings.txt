@@ -1,0 +1,8 @@
+$ codemap search match --pattern 'return $X' src/crlf.ts src/bom.ts src/control.ts src/emoji.ts
+exit 0
+--- stderr, 0 bytes
+--- stdout, 152 bytes
+src/crlf.ts:4:3: return parts.join("\r\n");
+src/bom.ts:4:3: return "bom";
+src/control.ts:5:3: return "\x07";
+src/emoji.ts:5:3: return [...text].length;

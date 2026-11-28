@@ -1,0 +1,6 @@
+# -*- coding: latin-1 -*-
+"""Legacy module saved as Latin-1: café."""
+
+
+def legacy_name() -> str:
+    return "José"

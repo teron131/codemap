@@ -1,0 +1,6 @@
+$ codemap inspect no_such_symbol_here
+exit 1
+--- stderr, 0 bytes
+--- stdout, 97 bytes
+No match: no_such_symbol_here
+Run: codemap search --project-root <project> 'no_such_symbol_here'

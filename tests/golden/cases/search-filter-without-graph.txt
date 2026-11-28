@@ -1,0 +1,5 @@
+$ codemap search store --label Function
+exit 2
+--- stderr, 0 bytes
+--- stdout, 31 bytes
+Graph filters require --graph.

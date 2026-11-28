@@ -1,0 +1,5 @@
+// Café file encoded as Latin-1, not UTF-8.
+
+export function latinName(): string {
+  return "José";
+}

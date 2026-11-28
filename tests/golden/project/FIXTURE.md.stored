@@ -1,0 +1,32 @@
+# Fixture edge cases
+
+- All scanned JS/TS suffixes: src/index.ts (.ts), src/ui/Greeting.tsx (.tsx), src/config/load.mts (.mts), src/config/legacy.cts (.cts), src/scripts/helpers.js (.js), src/ui/List.jsx (.jsx), src/scripts/build.mjs and packages/shared/src/index.mjs (.mjs), src/scripts/clean.cjs and packages/shared/src/index.cjs (.cjs).
+- Classes: src/server/http.ts, src/model/user.ts, src/scripts/helpers.js, pyfix/parser.py, pyfix/report.py.
+- Arrow-function constants: src/server/routes.ts, src/util/math.ts, src/ui/Greeting.tsx, src/scripts/helpers.js.
+- Default exports: src/store/store.ts, src/ui/Greeting.tsx, src/ui/List.jsx.
+- Re-exports (export *, export { a as b } from, export { default as X } from): src/index.ts, src/util/index.ts.
+- require calls: src/config/legacy.cts, src/scripts/clean.cjs.
+- JSX components: src/ui/Greeting.tsx, src/ui/List.jsx.
+- Doc comments and file-leading comments: src/index.ts, src/server/http.ts, src/store/store.ts, src/model/user.ts, src/scripts/helpers.js.
+- Cross-file call sites: createStore (src/store/store.ts) from src/index.ts and tests; userLabel (src/model/user.ts) from src/server/routes.ts and tests/store.test.ts.
+- tsconfig paths aliases used by imports: tsconfig.json (@app/*, @util) used in src/index.ts and tests/store.test.ts.
+- Workspace package with exports import/require conditions: packages/shared/package.json, imported in src/index.ts, src/ui/Greeting.tsx, src/config/legacy.cts.
+- Python package with __init__.py, classes, docstrings: pyfix/__init__.py, pyfix/parser.py, pyfix/report.py; empty __init__.py: pyfix/util/__init__.py.
+- Python relative and absolute imports: pyfix/__init__.py, pyfix/report.py.
+- if __name__ == "__main__" guard: pyfix/cli.py.
+- pyproject.toml with [project]: pyproject.toml.
+- Non-ASCII before a searched identifier on one line: src/server/routes.ts (handleRequest after CJK and accented text), src/model/user.ts (userLabel after "Ünïcode"), pyfix/parser.py (parse_line after CJK).
+- Astral character: string src/emoji.ts and src/model/user.ts; comment src/emoji.ts; heading README.md and pyfix/report.py docstring.
+- Non-ASCII identifiers: src/model/user.ts (größe, 名前), pyfix/parser.py (größe).
+- UTF-8 byte-order mark: src/bom.ts.
+- CRLF line endings: src/crlf.ts.
+- Literal control characters (BEL 0x07, ESC 0x1B): src/control.ts.
+- Invalid UTF-8 (Latin-1 0xE9): src/latin1.ts, pyfix/legacy.py.
+- Generated TypeScript over 256 KiB: src/generated/api.ts.
+- Empty source file: src/empty.ts.
+- README mixing Markdown and raw HTML (h1/h2, p align=center with images, details/summary, HTML list, br, text after a closed element, entities, blockquote, lists incl. ordered from 3, emphasized emoji heading, non-ASCII): README.md.
+- .gitignore ignoring a directory and a glob present in the tree: .gitignore (coverage/ and *.log via coverage/report.txt and debug.log; also node_modules/ and dist/).
+- Vendored node_modules-like directory: node_modules/leftpad/.
+- dist/ with a .js file: dist/app.js.
+- Go file: tools/go/main.go. Rust file: tools/rust/lib.rs.
+- Tests calling source functions: tests/store.test.ts, tests/routes.test.ts, tests/test_parser.py.

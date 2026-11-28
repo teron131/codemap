@@ -1,0 +1,9 @@
+$ codemap search createStore --include-tests
+exit 0
+--- stderr, 0 bytes
+--- stdout, 277 bytes
+Search: createStore
+
+Source matches:
+  - ast-grep src/store/store.ts:10:8 [symbol]
+      export function createStore(): Store { const data = new Map<string, User>(); return { get: (key) => data.get(key) ?? new User("anon"), set: (key, value) => void data.set(key, value), }; }

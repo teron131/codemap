@@ -1,0 +1,21 @@
+"""Report rendering.
+
+Emoji 📊 headings mark each section.
+"""
+
+from pyfix.parser import parse_line
+from . import parser as _parser
+
+
+def render_report(lines: list[str]) -> str:
+    """Render tokens per line; the result ends with a newline."""
+    rows = [" ".join(parse_line(line)) for line in lines]
+    return "\n".join(rows) + "\n"
+
+
+class Report:
+    def __init__(self, title: str) -> None:
+        self.title = title
+
+    def header(self) -> str:
+        return f"📊 {self.title} {_parser.TOKEN.pattern}"

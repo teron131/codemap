@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1040" height="712" viewBox="0 0 1040 712" role="img" aria-labelledby="stack-title stack-desc">
   <!--
-    Evidence, from this repository's working tree:
+    Evidence, from this repository's working tree at v0.14.2, when it was TypeScript; the paths and names below are that tree's:
     - Pages: every file from rg files under src, one page each, as long as its line count, grouped by the first directory under src/codemap; rows follow the roles codemap summary's Structural Signals reports (the root helpers, source, and codebase-memory as foundation at the back, the four features, then commands as entry at the front).
     - ripgrep layer: the files' real line indents and lengths.
     - ast-grep layer: ast-grep scan of every function_declaration, method_definition, and class_declaration range.

@@ -1,0 +1,8 @@
+// Build script: bundles src into dist.
+import { clamp } from "../util/math.js";
+
+export async function build(level) {
+  return clamp(level, 0, 3);
+}
+
+await build(2);

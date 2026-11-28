@@ -1,0 +1,11 @@
+from pyfix.parser import Parser, parse_line
+from pyfix.report import render_report
+
+
+def test_parse_line():
+    assert parse_line("naïve café") == ["naïve", "café"]
+
+
+def test_render_report():
+    assert render_report(["a b"]).endswith("\n")
+    assert Parser().tokens("x") == ["x"]

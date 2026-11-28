@@ -1,0 +1,6 @@
+$ codemap inspect src/missing.ts
+exit 1
+--- stderr, 0 bytes
+--- stdout, 87 bytes
+No match: src/missing.ts
+Run: codemap search --project-root <project> 'src/missing.ts'

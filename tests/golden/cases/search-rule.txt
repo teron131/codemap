@@ -1,0 +1,9 @@
+$ codemap search rule --rule rules/ts-calls.yml src/model src/server
+exit 0
+--- stderr, 0 bytes
+--- stdout, 241 bytes
+src/model/user.ts:16:15: user.display()
+src/server/http.ts:11:12: handleRequest(this.store, "/health")
+src/server/http.ts:17:3: server.listen()
+src/server/routes.ts:7:10: userLabel(store.get(path))
+src/server/routes.ts:7:20: store.get(path)

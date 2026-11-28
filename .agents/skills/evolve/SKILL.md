@@ -51,14 +51,14 @@ When a friction can be removed by correcting an existing rule or by adding a new
 
 ## Hold a Baseline
 
-Build the unedited tree before the first edit and compare builds side by side. The installed `codemap` cannot be the baseline: it runs this repository's `dist/`, so it changes with every build and may already lag `HEAD`.
+Build the unedited tree before the first edit and compare builds side by side. The installed `codemap` cannot be the baseline: it is a copy made at install time, so it may lag `HEAD`.
 
 ```sh
-pnpm exec tsc -p tsconfig.build.json --outDir .cache/<run>/baseline/dist && cp package.json .cache/<run>/baseline/
-node .cache/<run>/baseline/dist/codemap/cli.js --version
+cargo build --release && mkdir -p .cache/<run>/baseline && cp target/release/codemap .cache/<run>/baseline/
+.cache/<run>/baseline/codemap --version
 ```
 
-Build the edited tree the same way into a sibling directory; the copied `package.json` is where a build reads its version. Put the cases in one script that takes a build and saves each case's stdout, stderr, and exit status, so before and after run identical commands and the comparison is a file diff.
+Build the edited tree the same way and copy its binary into a sibling directory. Put the cases in one script that takes a build and saves each case's stdout, stderr, and exit status, so before and after run identical commands and the comparison is a file diff.
 
 For a behavior change, name two sets before editing: targets that must change, each with its source-verified answer, and controls that must stay byte-identical. Put the queries nearest the change among the controls, the ones that share its shape and should fall through it, because an over-broad rule shows there first.
 
@@ -134,6 +134,6 @@ Keep a concise temporary `LOGBOOK.md` in `.cache/<run>/` of material tasks, expe
 
 ## Verify and Finish
 
-Test public behavior and lifecycle invariants rather than private helper shape. Run the test suite once before editing and note what already fails: a sandbox can fail tests that start other programs such as `git`, and that note is what tells an environmental failure from a regression. Run formatting, lint, typecheck, focused tests, build, and live commands in proportion to the change, reusing existing proof where it still covers the working tree. Validate changed skills and confirm their examples match the live CLI. Rebuild `dist/` once the change is verified, because the installed command runs it, and when `skills/codemap/` changed, say that installed copies need recopying.
+Test public behavior and lifecycle invariants rather than private helper shape. Run the test suite once before editing and note what already fails: a sandbox can fail tests that start other programs such as `git`, and that note is what tells an environmental failure from a regression. The golden and lifecycle tests run `git init` and signal processes, so run `cargo test` outside a command sandbox. When output changes on purpose, regenerate the golden files with `UPDATE_GOLDEN=1 cargo test --test golden` and read their diff before keeping it. Run `cargo fmt --check`, `cargo clippy --all-targets`, focused tests, a release build, and live commands in proportion to the change, reusing existing proof where it still covers the working tree. Validate changed skills and confirm their examples match the live CLI. Reinstall with `cargo install --path . --locked` once the change is verified, because the installed command is a copy, and when `skills/codemap/` changed, say that installed copies need recopying.
 
 Open the report with the kind of change and the statement it serves, so the owner can audit direction from one line per run. Then report the friction, improvement, changed or preserved contracts, before-and-after evidence, verification, remaining evidence-backed limitation, and the frictions found but left alone. State a leftover friction in `docs/IDEAS.md` only when it is a property of Codemap rather than of one repository. Remove `.cache/<run>/` after retaining useful decisions, leaving `.cache/corpora/` for the next run, and stop when the requested outcome is proven. If no proposed change survives the evidence, report that result.

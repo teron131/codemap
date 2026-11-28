@@ -1,0 +1,12 @@
+// Package main prints a greeting.
+package main
+
+import "fmt"
+
+func Greet(name string) string {
+	return "hello " + name
+}
+
+func main() {
+	fmt.Println(Greet("go"))
+}

@@ -1,0 +1,15 @@
+/** Greeting component rendered on the landing page. */
+
+import { formatName } from "@fixture/shared";
+
+type GreetingProps = { name: string };
+
+export default function Greeting({ name }: GreetingProps) {
+  return <h1 className="greeting">Hello, {formatName(name)} 👋</h1>;
+}
+
+export const Banner = ({ text }: { text: string }) => (
+  <div role="banner">
+    <Greeting name={text} />
+  </div>
+);

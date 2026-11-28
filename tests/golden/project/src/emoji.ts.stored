@@ -1,0 +1,6 @@
+// Emoji 🧪 in a comment; then emojiLabel follows.
+
+export const emojiLabel = "🎉 party";
+export function emojiCount(text: string): number {
+  return [...text].length;
+}

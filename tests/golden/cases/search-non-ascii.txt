@@ -1,0 +1,13 @@
+$ codemap search 'größe'
+exit 0
+--- stderr, 0 bytes
+--- stdout, 308 bytes
+Search: größe
+
+Source matches:
+  - rg src/model/user.ts:19:14 [text]
+      export const größe = 3;
+  - rg pyfix/parser.py:24:5 [text]
+      def größe(items: list[str]) -> int:
+  - rg FIXTURE.md:20:45 [text]
+      - Non-ASCII identifiers: src/model/user.ts (größe, 名前), pyfix/parser.py (größe).

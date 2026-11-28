@@ -1,0 +1,8 @@
+$ codemap search match --lang klingon --pattern 'foo()'
+exit 2
+--- stderr, 158 bytes
+ast-grep rejected the pattern for klingon:
+error: invalid value 'klingon' for '--lang <LANG>': klingon is not supported!
+
+For more information, try '--help'.
+--- stdout, 0 bytes

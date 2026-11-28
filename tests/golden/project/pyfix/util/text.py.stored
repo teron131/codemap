@@ -1,0 +1,3 @@
+def shout(text: str) -> str:
+    """Uppercase text; Ü stays Ü."""
+    return text.upper()

@@ -1,0 +1,22 @@
+$ codemap inspect src/bom.ts
+exit 0
+--- stderr, 0 bytes
+--- stdout, 456 bytes
+# src/bom.ts
+
+src/bom.ts: code file in typescript; 5 lines; 1 functions.
+
+## Navigation Context
+- role: source file
+- why: selected by source/path evidence
+- evidence: Source file selected without import relationship edges.
+
+## Contains
+- bomGreeting in src/bom.ts:3
+
+## Functions In File
+- src/bom.ts::bomGreeting: 3 lines
+
+## File Profile
+- declarations=2, lines=5, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- samples: bomGreeting

@@ -1,0 +1,5 @@
+$ codemap search match --pattern 'SECRET_TOKEN = $V' linked-out.py
+exit 1
+--- stderr, 44 bytes
+path is outside project root: linked-out.py
+--- stdout, 0 bytes

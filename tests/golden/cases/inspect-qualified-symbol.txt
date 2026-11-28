@@ -1,0 +1,22 @@
+$ codemap inspect Parser.tokens
+exit 0
+--- stderr, 0 bytes
+--- stdout, 512 bytes
+# tokens in pyfix/parser.py:14
+
+tokens in pyfix/parser.py.
+
+## Navigation Context
+- role: high-centrality source
+- why: selected by import relationship evidence
+- evidence: Source file with 3 incoming and 0 outgoing import edges.
+
+## Function Profile
+- file: pyfix/parser.py, lines: 14-15
+
+## Calls
+- called by: parse_line in pyfix/parser.py:19
+
+## File Profile
+- declarations=3, lines=25, defines=3, local_imports=0, exports=0, reexports=0, decorators=0
+- samples: Parser, __init__, tokens, parse_line, größe

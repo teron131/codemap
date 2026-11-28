@@ -1,0 +1,18 @@
+/** In-memory key-value store shared by the server and tests. */
+
+import { User } from "../model/user.js";
+
+export interface Store {
+  get(key: string): User;
+  set(key: string, value: User): void;
+}
+
+export function createStore(): Store {
+  const data = new Map<string, User>();
+  return {
+    get: (key) => data.get(key) ?? new User("anon"),
+    set: (key, value) => void data.set(key, value),
+  };
+}
+
+export default createStore;

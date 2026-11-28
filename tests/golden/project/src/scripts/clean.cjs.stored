@@ -1,0 +1,9 @@
+/* Removes generated output. */
+const path = require("node:path");
+const { build } = require("./build.mjs");
+
+function clean(dir) {
+  return path.join(dir, "dist");
+}
+
+module.exports = { clean, build };

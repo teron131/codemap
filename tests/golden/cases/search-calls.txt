@@ -1,0 +1,6 @@
+$ codemap search calls userLabel
+exit 0
+--- stderr, 0 bytes
+--- stdout, 106 bytes
+src/server/routes.ts:7:10: userLabel(store.get(path))
+tests/store.test.ts:8:10: userLabel(store.get("a"))

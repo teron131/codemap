@@ -1,0 +1,5 @@
+﻿/** File that starts with a UTF-8 byte-order mark. */
+
+export function bomGreeting(): string {
+  return "bom";
+}

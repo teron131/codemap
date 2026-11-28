@@ -1,0 +1,9 @@
+$ codemap search User.label
+exit 0
+--- stderr, 0 bytes
+--- stdout, 170 bytes
+Search: User.label
+
+Source matches:
+  - ast-grep src/model/user.ts:15:8 [symbol]
+      export function userLabel(user: User): string { return `👤 ${user.display()}`; }

@@ -1,0 +1,62 @@
+$ codemap inspect src
+exit 0
+--- stderr, 0 bytes
+--- stdout, 3220 bytes
+# src/
+
+Directory profile: 22 scanned files; defines 28; local imports 8.
+
+## Dense Files
+- src/generated/api.ts: declarations=3228, lines=12914, defines=0, local_imports=0, exports=3228, reexports=0, decorators=0
+- src/index.ts: declarations=9, lines=19, defines=1, local_imports=1, exports=4, reexports=3, decorators=0
+- src/model/user.ts: declarations=8, lines=20, defines=4, local_imports=0, exports=4, reexports=0, decorators=0
+- src/server/http.ts: declarations=8, lines=19, defines=4, local_imports=2, exports=2, reexports=0, decorators=0
+- src/scripts/helpers.js: declarations=5, lines=14, defines=3, local_imports=0, exports=2, reexports=0, decorators=0
+- src/server/routes.ts: declarations=5, lines=10, defines=1, local_imports=2, exports=2, reexports=0, decorators=0
+- src/store/store.ts: declarations=5, lines=18, defines=1, local_imports=1, exports=3, reexports=0, decorators=0
+- src/ui/Greeting.tsx: declarations=4, lines=15, defines=2, local_imports=0, exports=2, reexports=0, decorators=0
+- src/util/index.ts: declarations=4, lines=2, defines=0, local_imports=0, exports=2, reexports=2, decorators=0
+- src/util/math.ts: declarations=4, lines=7, defines=2, local_imports=0, exports=2, reexports=0, decorators=0
+- src/control.ts: declarations=3, lines=6, defines=1, local_imports=0, exports=2, reexports=0, decorators=0
+- src/emoji.ts: declarations=3, lines=6, defines=1, local_imports=0, exports=2, reexports=0, decorators=0
+- src/scripts/build.mjs: declarations=3, lines=8, defines=1, local_imports=1, exports=1, reexports=0, decorators=0
+- src/ui/List.jsx: declarations=3, lines=13, defines=1, local_imports=0, exports=2, reexports=0, decorators=0
+- src/bom.ts: declarations=2, lines=5, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/config/legacy.cts: declarations=2, lines=8, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/config/load.mts: declarations=2, lines=7, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/crlf.ts: declarations=2, lines=5, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/scripts/clean.cjs: declarations=2, lines=9, defines=1, local_imports=1, exports=0, reexports=0, decorators=0
+- src/util/strings.ts: declarations=2, lines=3, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/empty.ts: declarations=0, defines=0, local_imports=0, exports=0, reexports=0, decorators=0
+- src/latin1.ts: declarations=0, lines=5, defines=0, local_imports=0, exports=0, reexports=0, decorators=0
+
+## Incoming Imports
+- tests/routes.test.ts -> src/server/routes.ts
+- tests/routes.test.ts -> src/store/store.ts
+- tests/store.test.ts -> src/model/user.ts
+- tests/store.test.ts -> src/store/store.ts
+- tests/store.test.ts -> src/util/index.ts
+
+## Files
+- src/bom.ts
+- src/config/legacy.cts
+- src/config/load.mts
+- src/control.ts
+- src/crlf.ts
+- src/emoji.ts
+- src/empty.ts
+- src/generated/api.ts
+- src/index.ts
+- src/latin1.ts
+- src/model/user.ts
+- src/scripts/build.mjs
+- src/scripts/clean.cjs
+- src/scripts/helpers.js
+- src/server/http.ts
+- src/server/routes.ts
+- src/store/store.ts
+- src/ui/Greeting.tsx
+- src/ui/List.jsx
+- src/util/index.ts
+- src/util/math.ts
+- src/util/strings.ts

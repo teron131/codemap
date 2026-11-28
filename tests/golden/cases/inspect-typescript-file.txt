@@ -1,0 +1,29 @@
+$ codemap inspect src/index.ts
+exit 0
+--- stderr, 0 bytes
+--- stdout, 711 bytes
+# src/index.ts
+
+src/index.ts: code file in typescript; 19 lines; 1 functions; imports 5 project files.
+
+## Navigation Context
+- role: package surface
+- why: public index or package initializer
+- evidence: Source file with 0 incoming and 5 outgoing import edges.
+
+## Imports
+- imports: src/model/user.ts
+- imports: src/server/http.ts
+- imports: src/store/store.ts
+- imports: src/ui/Greeting.tsx
+- imports: src/util/index.ts
+
+## Contains
+- main in src/index.ts:13
+
+## Functions In File
+- src/index.ts::main: 5 lines
+
+## File Profile
+- declarations=9, lines=19, defines=1, local_imports=1, exports=4, reexports=3, decorators=0
+- samples: ./server/http.js, ./model/user.js, ./store/store.js, ./ui/Greeting.js, main

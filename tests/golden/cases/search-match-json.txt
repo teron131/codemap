@@ -1,0 +1,5 @@
+$ codemap search match --pattern 'userLabel($$$)' --json
+exit 0
+--- stderr, 0 bytes
+--- stdout, 454 bytes
+[{"text":"userLabel(store.get(path))","range":{"start":{"line":6,"column":9},"end":{"line":6,"column":35}},"file":"src/server/routes.ts","lines":"  return userLabel(store.get(path));","engine":"ast-grep"},{"text":"userLabel(store.get(\"a\"))","range":{"start":{"line":7,"column":9},"end":{"line":7,"column":34}},"file":"tests/store.test.ts","lines":"  return userLabel(store.get(\"a\")).includes(\"Zoë\") && clamp(5, 0, 3) === 3;","engine":"ast-grep"}]

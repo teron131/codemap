@@ -1,0 +1,61 @@
+# Builds the codemap binary on each supported system when a version tag is pushed, publishes the archives on that tag's GitHub Release only after every build has passed, then installs from the release on each system the way the README does and runs a call search to prove the published file works there.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        # The oldest hosted image of each system, because a binary runs only on systems at least as new as the one that built it.
+        runner: [macos-15, ubuntu-22.04, ubuntu-22.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup update stable && rustup default stable
+      - run: cargo build --release --locked
+      # Named by `uname` so the install command can ask for its own system's archive: codemap-Darwin-arm64, codemap-Linux-x86_64, codemap-Linux-aarch64.
+      - run: tar -czf "codemap-$(uname -s)-$(uname -m).tar.gz" -C target/release codemap
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.runner }}
+          path: codemap-*.tar.gz
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+      # A rerun, or a tag moved to an amended commit, finds its release already there and replaces the files.
+      - run: |
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" codemap-*.tar.gz --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" codemap-*.tar.gz --verify-tag --generate-notes
+          fi
+
+  verify:
+    needs: publish
+    strategy:
+      matrix:
+        runner: [macos-latest, ubuntu-latest, ubuntu-26.04-arm]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - run: |
+          mkdir -p ~/.local/bin
+          curl -fsSL "https://github.com/$GITHUB_REPOSITORY/releases/download/$GITHUB_REF_NAME/codemap-$(uname -s)-$(uname -m).tar.gz" | tar -xz -C ~/.local/bin
+          test "$(~/.local/bin/codemap --version)" = "${GITHUB_REF_NAME#v}"
+          printf 'print("hi")\n' > probe.py
+          ~/.local/bin/codemap search calls print probe.py --project-root . | grep -Fx 'probe.py:1:1: print("hi")'

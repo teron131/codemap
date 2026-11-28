@@ -1,0 +1,9 @@
+/** CommonJS entry of the shared package. */
+
+const VERSION = "1.0.0";
+
+function formatName(name) {
+  return `«${name}»`;
+}
+
+module.exports = { VERSION, formatName };

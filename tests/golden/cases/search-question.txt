@@ -1,0 +1,13 @@
+$ codemap search how does zebra quux work
+exit 0
+--- stderr, 0 bytes
+--- stdout, 499 bytes
+Search: how does zebra quux work
+
+No whole-query source match; partial candidates:
+  - FIXTURE.md [terms 1/4: work]
+      13:3 - Workspace package with exports import/require conditions: packages/shared/package.json, imported in src/index.ts, src/ui/Greeting.tsx, src/config/legacy.cts.
+  - README.md [terms 1/4: work]
+      40:37 The app lives in `src/`, the shared workspace in `packages/shared/`, and Python in `pyfix/`.
+  - package.json [terms 1/4: work]
+      5:4 "workspaces": ["packages/*"],

@@ -1,0 +1,5 @@
+$ codemap signals nope
+exit 2
+--- stderr, 182 bytes
+error: argument section: invalid choice: 'nope' (choose from 'all', 'top', 'relationships', 'files', 'lengths', 'functions', 'variables', 'usage', 'docstring-signals', 'docstrings')
+--- stdout, 0 bytes

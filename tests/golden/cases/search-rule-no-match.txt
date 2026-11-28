@@ -1,0 +1,5 @@
+$ codemap search rule --rule rules/no-match.yml src
+exit 1
+--- stderr, 0 bytes
+--- stdout, 11 bytes
+No matches

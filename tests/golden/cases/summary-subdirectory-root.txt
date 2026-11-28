@@ -1,0 +1,19 @@
+$ codemap summary --project-root src
+exit 0
+--- stderr, 0 bytes
+--- stdout, 446 bytes
+# src
+
+## Overview
+
+### Languages
+TypeScript 84% · JavaScript 16%
+
+_Codebase Memory unavailable; most-called symbols and clusters omitted. Reason: Codebase Memory integration is disabled._
+
+## Public API — selected by shallowest entry, most importers, most modules exposed
+Defining exports shown where clear.
+index.ts — Entry point wiring the server, the store, and the shared formatting package.
+└─ user: User
+util/index.ts
+└─ math

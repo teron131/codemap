@@ -1,3 +1,0 @@
-onlyBuiltDependencies:
-  - "@ast-grep/cli"
-  - esbuild

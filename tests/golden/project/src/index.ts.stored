@@ -1,0 +1,19 @@
+/**
+ * Entry point wiring the server, the store, and the shared formatting package.
+ */
+
+import { startServer } from "./server/http.js";
+import { createStore } from "@app/store/store.js";
+import { formatName, VERSION } from "@fixture/shared";
+import { clamp } from "@util";
+export * from "./model/user.js";
+export { createStore as makeStore } from "./store/store.js";
+export { default as Greeting } from "./ui/Greeting.js";
+
+export function main(): void {
+  const store = createStore();
+  startServer(store, clamp(8080, 1, 65535));
+  console.log(formatName("app"), VERSION);
+}
+
+main();

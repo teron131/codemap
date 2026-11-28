@@ -1,0 +1,258 @@
+$ codemap signals all --include-tests
+exit 0
+--- stderr, 0 bytes
+--- stdout, 15051 bytes
+# Ranked Source Metrics
+
+backend: unavailable
+backend reason: Codebase Memory integration is disabled.
+
+## Statistics
+- function lines: count=40, mean=3.1, std=1.57, min=1, p25=2, p50=3, p75=3, p90=5, max=9
+  bins: 1-2=11, 3-4=23, 5-6=4, 7-8=1, 9-9=1
+- function mentions: count=40, mean=3, std=2.66, min=0, p25=1, p50=2, p75=5, p90=7.1, max=9
+  bins: 0-1=16, 2-3=12, 4-5=4, 6-7=4, 8-9=4
+- variable name length: count=21, mean=6.14, std=2.76, min=2, p25=4, p50=6, p75=7, p90=10, max=13
+  bins: 2-3=2, 4-5=8, 6-7=7, 8-9=0, 10-11=3, 12-13=1
+- variable mentions: count=21, mean=5.14, std=7.47, min=0, p25=1, p50=2, p75=5, p90=11, max=26
+  bins: 0-4=14, 5-9=4, 10-14=1, 15-19=0, 20-24=0, 25-26=2
+
+## Relationships
+- Python import edges: 11
+- TypeScript import edges: 21
+- Entrypoint-like files: 5
+- TypeScript relative imports: 12
+- Python relative imports: 3
+- TypeScript re-export edges: 5
+- Python inheritance edges: 0
+### Top Local Import Hubs
+- pyfix/__init__.py: 2
+- src/server/http.ts: 2
+- src/server/routes.ts: 2
+
+## Usage Bins
+- python_functions: 0-1=5, 2-3=2, 4-5=1, 6-7=1, 8-8=1
+- python_variables: 1-1=1, 2-2=1, 3-3=1
+- typescript_functions: 1-2=18, 3-4=2, 5-6=4, 7-8=1, 9-9=2
+- typescript_variables: 0-4=12, 5-9=3, 10-14=1, 15-19=0, 20-24=0, 25-26=1
+
+## Docstring Coverage
+- files: 3 considered (3 TypeScript, 0 Python)
+- file docstrings: 3/3
+### File Docstring Previews
+- src/generated/api.ts: Generated API surface; do not edit.
+- src/index.ts: Entry point wiring the server, the store, and the shared formatting package.
+- packages/shared/src/index.mjs: ESM entry of the shared package.
+### Likely Main Function Docstrings
+- src/generated/api.ts:3 generated00000: none
+- src/generated/api.ts:7 generated00001: none
+- src/generated/api.ts:11 generated00002: none
+- src/generated/api.ts:15 generated00003: none
+- src/generated/api.ts:19 generated00004: none
+- src/generated/api.ts:23 generated00005: none
+
+## Functions by Length (longest, then fewest mentions)
+- src/ui/List.jsx::List: 9 lines, 2 mentions, line 3, exported
+- src/store/store.ts::createStore: 7 lines, 9 mentions, line 10, exported
+- src/ui/Greeting.tsx::Banner: 5 lines, 1 mention, line 11, exported
+- tests/store.test.ts::testStore: 5 lines, 1 mention, line 5, exported
+- src/index.ts::main: 5 lines, 2 mentions, line 13, exported
+- src/server/http.ts::startServer: 5 lines, 3 mentions, line 15, exported
+- src/server/routes.ts::handleRequest: 4 lines, 6 mentions, line 5, exported
+- pyfix/report.py::render_report: 4 lines, 7 mentions, line 10
+- pyfix/util/text.py::shout: 3 lines, 1 mention, line 1
+- src/bom.ts::bomGreeting: 3 lines, 1 mention, line 3, exported
+- src/config/legacy.cts::legacyConfig: 3 lines, 1 mention, line 6, exported
+- src/config/load.mts::loadConfig: 3 lines, 1 mention, line 5, exported
+- src/control.ts::ringBell: 3 lines, 1 mention, line 4, exported
+- src/crlf.ts::crlfJoin: 3 lines, 1 mention, line 3, exported
+- src/emoji.ts::emojiCount: 3 lines, 1 mention, line 4, exported
+- tests/test_parser.py::test_render_report: 3 lines, 1 mention, line 9
+- pyfix/cli.py::run: 3 lines, 2 mentions, line 8
+- src/model/user.ts::display: 3 lines, 2 mentions, line 9
+- src/scripts/clean.cjs::clean: 3 lines, 2 mentions, line 5
+- src/server/http.ts::listen: 3 lines, 2 mentions, line 10
+- src/util/strings.ts::slugify: 3 lines, 2 mentions, line 1, exported
+- src/scripts/helpers.js::log: 3 lines, 4 mentions, line 7
+- src/scripts/build.mjs::build: 3 lines, 5 mentions, line 4, exported
+- src/ui/Greeting.tsx::Greeting: 3 lines, 5 mentions, line 7, exported
+- src/model/user.ts::userLabel: 3 lines, 6 mentions, line 15, exported
+- src/util/math.ts::clamp: 3 lines, 7 mentions, line 3, exported
+- pyfix/parser.py::parse_line: 3 lines, 8 mentions, line 19
+- packages/shared/src/index.cjs::formatName: 3 lines, 9 mentions, line 5
+- packages/shared/src/index.mjs::formatName: 3 lines, 9 mentions, line 5, exported
+- pyfix/parser.py::größe: 2 lines, 0 mentions, line 24
+- pyfix/report.py::Report.header: 2 lines, 1 mention, line 20
+- tests/test_parser.py::test_parse_line: 2 lines, 1 mention, line 5
+- pyfix/parser.py::Parser.__init__: 2 lines, 2 mentions, line 11
+- pyfix/report.py::Report.__init__: 2 lines, 2 mentions, line 17
+- pyfix/parser.py::Parser.tokens: 2 lines, 5 mentions, line 14
+- src/scripts/helpers.js::info: 1 lines, 1 mention, line 13, exported
+- src/util/math.ts::lerp: 1 lines, 1 mention, line 7, exported
+- tests/routes.test.ts::testHealth: 1 lines, 1 mention, line 4, exported
+- src/model/user.ts::constructor: 1 lines, 2 mentions, line 6
+- src/server/http.ts::constructor: 1 lines, 2 mentions, line 7
+
+## Functions by Mentions (fewest, then shortest)
+- pyfix/parser.py::größe: 2 lines, 0 mentions, line 24
+- src/scripts/helpers.js::info: 1 lines, 1 mention, line 13, exported
+- src/util/math.ts::lerp: 1 lines, 1 mention, line 7, exported
+- tests/routes.test.ts::testHealth: 1 lines, 1 mention, line 4, exported
+- pyfix/report.py::Report.header: 2 lines, 1 mention, line 20
+- tests/test_parser.py::test_parse_line: 2 lines, 1 mention, line 5
+- pyfix/util/text.py::shout: 3 lines, 1 mention, line 1
+- src/bom.ts::bomGreeting: 3 lines, 1 mention, line 3, exported
+- src/config/legacy.cts::legacyConfig: 3 lines, 1 mention, line 6, exported
+- src/config/load.mts::loadConfig: 3 lines, 1 mention, line 5, exported
+- src/control.ts::ringBell: 3 lines, 1 mention, line 4, exported
+- src/crlf.ts::crlfJoin: 3 lines, 1 mention, line 3, exported
+- src/emoji.ts::emojiCount: 3 lines, 1 mention, line 4, exported
+- tests/test_parser.py::test_render_report: 3 lines, 1 mention, line 9
+- src/ui/Greeting.tsx::Banner: 5 lines, 1 mention, line 11, exported
+- tests/store.test.ts::testStore: 5 lines, 1 mention, line 5, exported
+- src/model/user.ts::constructor: 1 lines, 2 mentions, line 6
+- src/server/http.ts::constructor: 1 lines, 2 mentions, line 7
+- pyfix/parser.py::Parser.__init__: 2 lines, 2 mentions, line 11
+- pyfix/report.py::Report.__init__: 2 lines, 2 mentions, line 17
+- pyfix/cli.py::run: 3 lines, 2 mentions, line 8
+- src/model/user.ts::display: 3 lines, 2 mentions, line 9
+- src/scripts/clean.cjs::clean: 3 lines, 2 mentions, line 5
+- src/server/http.ts::listen: 3 lines, 2 mentions, line 10
+- src/util/strings.ts::slugify: 3 lines, 2 mentions, line 1, exported
+- src/index.ts::main: 5 lines, 2 mentions, line 13, exported
+- src/ui/List.jsx::List: 9 lines, 2 mentions, line 3, exported
+- src/server/http.ts::startServer: 5 lines, 3 mentions, line 15, exported
+- src/scripts/helpers.js::log: 3 lines, 4 mentions, line 7
+- pyfix/parser.py::Parser.tokens: 2 lines, 5 mentions, line 14
+- src/scripts/build.mjs::build: 3 lines, 5 mentions, line 4, exported
+- src/ui/Greeting.tsx::Greeting: 3 lines, 5 mentions, line 7, exported
+- src/model/user.ts::userLabel: 3 lines, 6 mentions, line 15, exported
+- src/server/routes.ts::handleRequest: 4 lines, 6 mentions, line 5, exported
+- src/util/math.ts::clamp: 3 lines, 7 mentions, line 3, exported
+- pyfix/report.py::render_report: 4 lines, 7 mentions, line 10
+- pyfix/parser.py::parse_line: 3 lines, 8 mentions, line 19
+- packages/shared/src/index.cjs::formatName: 3 lines, 9 mentions, line 5
+- packages/shared/src/index.mjs::formatName: 3 lines, 9 mentions, line 5, exported
+- src/store/store.ts::createStore: 7 lines, 9 mentions, line 10, exported
+
+## Variables by Name Length (longest, then fewest mentions)
+- src/server/routes.ts::handleRequest: name_length=13, mentions=6
+- src/server/routes.ts::routeNames: name_length=10, mentions=1
+- tests/routes.test.ts::testHealth: name_length=10, mentions=1
+- src/emoji.ts::emojiLabel: name_length=10, mentions=2
+- pyfix/__init__.py::__all__: name_length=7, mentions=1
+- src/control.ts::ansiRed: name_length=7, mentions=1
+- packages/shared/src/index.cjs::VERSION: name_length=7, mentions=5
+- packages/shared/src/index.mjs::VERSION: name_length=7, mentions=5
+- src/ui/Greeting.tsx::Banner: name_length=6, mentions=1
+- src/scripts/helpers.js::logger: name_length=6, mentions=2
+- src/server/http.ts::server: name_length=6, mentions=8
+- src/model/user.ts::größe: name_length=5, mentions=0
+- pyfix/parser.py::TOKEN: name_length=5, mentions=3
+- src/index.ts::store: name_length=5, mentions=26
+- tests/store.test.ts::store: name_length=5, mentions=26
+- src/scripts/helpers.js::info: name_length=4, mentions=1
+- src/util/math.ts::lerp: name_length=4, mentions=1
+- src/store/store.ts::data: name_length=4, mentions=3
+- src/scripts/clean.cjs::path: name_length=4, mentions=11
+- src/model/user.ts::名前: name_length=2, mentions=0
+- src/config/legacy.cts::fs: name_length=2, mentions=4
+
+## Variables by Mentions (fewest first)
+- src/model/user.ts::größe: 0 mentions, line 19, exported, module
+- src/model/user.ts::名前: 0 mentions, line 20, exported, module
+- pyfix/__init__.py::__all__: 1 mention, line 6, module
+- src/control.ts::ansiRed: 1 mention, line 3, exported, module
+- src/scripts/helpers.js::info: 1 mention, line 13, exported, module
+- src/server/routes.ts::routeNames: 1 mention, line 10, exported, module
+- src/ui/Greeting.tsx::Banner: 1 mention, line 11, exported, module
+- src/util/math.ts::lerp: 1 mention, line 7, exported, module
+- tests/routes.test.ts::testHealth: 1 mention, line 4, exported, module
+- src/emoji.ts::emojiLabel: 2 mentions, line 3, exported, module
+- src/scripts/helpers.js::logger: 2 mentions, line 12, module
+- pyfix/parser.py::TOKEN: 3 mentions, line 5, module
+- src/store/store.ts::data: 3 mentions, line 11
+- src/config/legacy.cts::fs: 4 mentions, line 3, module
+- packages/shared/src/index.cjs::VERSION: 5 mentions, line 3, module
+- packages/shared/src/index.mjs::VERSION: 5 mentions, line 3, exported, module
+- src/server/routes.ts::handleRequest: 6 mentions, line 5, exported, module
+- src/server/http.ts::server: 8 mentions, line 16
+- src/scripts/clean.cjs::path: 11 mentions, line 2, module
+- src/index.ts::store: 26 mentions, line 14
+- tests/store.test.ts::store: 26 mentions, line 6
+
+## Function Lengths
+- Python: count=11, mean=2.55, std=0.69, min=2, p25=2, p50=2, p75=3, p90=3, max=4
+  bins: 2-2=6, 3-3=4, 4-4=1
+  - pyfix/report.py::render_report: 4 lines
+  - pyfix/cli.py::run: 3 lines
+  - pyfix/parser.py::parse_line: 3 lines
+  - pyfix/util/text.py::shout: 3 lines
+  - tests/test_parser.py::test_render_report: 3 lines
+  - pyfix/parser.py::Parser.__init__: 2 lines
+  - pyfix/parser.py::Parser.tokens: 2 lines
+  - pyfix/parser.py::größe: 2 lines
+  - pyfix/report.py::Report.__init__: 2 lines
+  - pyfix/report.py::Report.header: 2 lines
+  - tests/test_parser.py::test_parse_line: 2 lines
+- TypeScript: count=29, mean=3.31, std=1.75, min=1, p25=3, p50=3, p75=3, p90=5, max=9
+  bins: 1-2=5, 3-4=18, 5-6=4, 7-8=1, 9-9=1
+  - src/ui/List.jsx::List: 9 lines
+  - src/store/store.ts::createStore: 7 lines
+  - src/index.ts::main: 5 lines
+  - src/server/http.ts::startServer: 5 lines
+  - src/ui/Greeting.tsx::Banner: 5 lines
+  - tests/store.test.ts::testStore: 5 lines
+  - src/server/routes.ts::handleRequest: 4 lines
+  - packages/shared/src/index.cjs::formatName: 3 lines
+  - packages/shared/src/index.mjs::formatName: 3 lines
+  - src/bom.ts::bomGreeting: 3 lines
+  - src/config/legacy.cts::legacyConfig: 3 lines
+  - src/config/load.mts::loadConfig: 3 lines
+  - src/control.ts::ringBell: 3 lines
+  - src/crlf.ts::crlfJoin: 3 lines
+  - src/emoji.ts::emojiCount: 3 lines
+  - src/model/user.ts::display: 3 lines
+  - src/model/user.ts::userLabel: 3 lines
+  - src/scripts/build.mjs::build: 3 lines
+  - src/scripts/clean.cjs::clean: 3 lines
+  - src/scripts/helpers.js::log: 3 lines
+  - src/server/http.ts::listen: 3 lines
+  - src/ui/Greeting.tsx::Greeting: 3 lines
+  - src/util/math.ts::clamp: 3 lines
+  - src/util/strings.ts::slugify: 3 lines
+  - src/model/user.ts::constructor: 1 lines
+  - src/scripts/helpers.js::info: 1 lines
+  - src/server/http.ts::constructor: 1 lines
+  - src/util/math.ts::lerp: 1 lines
+  - tests/routes.test.ts::testHealth: 1 lines
+
+## File Profiles
+- src/index.ts: declarations=9, lines=19, defines=1, local_imports=1, exports=4, reexports=3, decorators=0
+- src/model/user.ts: declarations=8, lines=20, defines=4, local_imports=0, exports=4, reexports=0, decorators=0
+- src/server/http.ts: declarations=8, lines=19, defines=4, local_imports=2, exports=2, reexports=0, decorators=0
+- src/scripts/helpers.js: declarations=5, lines=14, defines=3, local_imports=0, exports=2, reexports=0, decorators=0
+- src/server/routes.ts: declarations=5, lines=10, defines=1, local_imports=2, exports=2, reexports=0, decorators=0
+- src/store/store.ts: declarations=5, lines=18, defines=1, local_imports=1, exports=3, reexports=0, decorators=0
+- src/ui/Greeting.tsx: declarations=4, lines=15, defines=2, local_imports=0, exports=2, reexports=0, decorators=0
+- src/util/index.ts: declarations=4, lines=2, defines=0, local_imports=0, exports=2, reexports=2, decorators=0
+- src/util/math.ts: declarations=4, lines=7, defines=2, local_imports=0, exports=2, reexports=0, decorators=0
+- tests/routes.test.ts: declarations=4, lines=4, defines=1, local_imports=2, exports=1, reexports=0, decorators=0
+- tests/store.test.ts: declarations=4, lines=9, defines=1, local_imports=2, exports=1, reexports=0, decorators=0
+- packages/shared/src/index.mjs: declarations=3, lines=7, defines=1, local_imports=0, exports=2, reexports=0, decorators=0
+- pyfix/parser.py: declarations=3, lines=25, defines=3, local_imports=0, exports=0, reexports=0, decorators=0
+- pyfix/report.py: declarations=3, lines=21, defines=2, local_imports=1, exports=0, reexports=0, decorators=0
+- src/control.ts: declarations=3, lines=6, defines=1, local_imports=0, exports=2, reexports=0, decorators=0
+- src/emoji.ts: declarations=3, lines=6, defines=1, local_imports=0, exports=2, reexports=0, decorators=0
+- src/scripts/build.mjs: declarations=3, lines=8, defines=1, local_imports=1, exports=1, reexports=0, decorators=0
+- src/ui/List.jsx: declarations=3, lines=13, defines=1, local_imports=0, exports=2, reexports=0, decorators=0
+- src/bom.ts: declarations=2, lines=5, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/config/legacy.cts: declarations=2, lines=8, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/config/load.mts: declarations=2, lines=7, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/crlf.ts: declarations=2, lines=5, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- src/scripts/clean.cjs: declarations=2, lines=9, defines=1, local_imports=1, exports=0, reexports=0, decorators=0
+- src/util/strings.ts: declarations=2, lines=3, defines=1, local_imports=0, exports=1, reexports=0, decorators=0
+- tests/test_parser.py: declarations=2, lines=11, defines=2, local_imports=0, exports=0, reexports=0, decorators=0
+- packages/shared/src/index.cjs: declarations=1, lines=9, defines=1, local_imports=0, exports=0, reexports=0, decorators=0
+- pyfix/cli.py: declarations=1, lines=14, defines=1, local_imports=0, exports=0, reexports=0, decorators=0
+- pyfix/util/text.py: declarations=1, lines=3, defines=1, local_imports=0, exports=0, reexports=0, decorators=0

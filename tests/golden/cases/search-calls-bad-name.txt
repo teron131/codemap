@@ -1,0 +1,5 @@
+$ codemap search calls 'bad name!'
+exit 1
+--- stderr, 31 bytes
+Invalid call target: bad name!
+--- stdout, 0 bytes

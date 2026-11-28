@@ -1,0 +1,4 @@
+import { handleRequest } from "../src/server/routes.js";
+import { createStore } from "../src/store/store.js";
+
+export const testHealth = () => handleRequest(createStore(), "/health") === "ok";

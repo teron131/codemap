@@ -1,0 +1,10 @@
+id: py-defs
+language: python
+rule:
+  pattern: def $NAME($$$)
+  kind: function_definition
+transform:
+  UPPER:
+    convert:
+      source: $NAME
+      toCase: upperCase

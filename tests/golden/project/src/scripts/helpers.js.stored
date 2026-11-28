@@ -1,0 +1,14 @@
+/**
+ * Shared script helpers.
+ * @module helpers
+ */
+
+class Logger {
+  log(message) {
+    return `[log] ${message}`;
+  }
+}
+
+const logger = new Logger();
+export const info = (message) => logger.log(message);
+export { Logger };

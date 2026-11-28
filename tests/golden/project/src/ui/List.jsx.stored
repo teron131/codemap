@@ -1,0 +1,13 @@
+// Plain JSX list component; résumé entries render as items.
+
+export function List({ items }) {
+  return (
+    <ul>
+      {items.map((item) => (
+        <li key={item}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
+export default List;

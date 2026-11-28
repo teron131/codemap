@@ -1,0 +1,25 @@
+"""Line parser that tolerates accented input such as "naïve café"."""
+
+import re
+
+TOKEN = re.compile(r"\w+")
+
+
+class Parser:
+    """Splits text into tokens; empty input yields an empty list."""
+
+    def __init__(self, strict: bool = False) -> None:
+        self.strict = strict
+
+    def tokens(self, text: str) -> list[str]:
+        return TOKEN.findall(text)
+
+
+# 解析 parse_line wraps Parser for one-off calls.
+def parse_line(text: str) -> list[str]:
+    """Tokenize one line."""
+    return Parser().tokens(text)
+
+
+def größe(items: list[str]) -> int:
+    return len(items)

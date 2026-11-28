@@ -1,0 +1,10 @@
+import type { Store } from "../store/store.js";
+import { userLabel } from "../model/user.js";
+
+// 路由表 handleRequest dispatches by path; café comes first on this line.
+export const handleRequest = (store: Store, path: string): string => {
+  if (path === "/health") return "ok";
+  return userLabel(store.get(path));
+};
+
+export const routeNames = ["/health", "/users"] as const;

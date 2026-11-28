@@ -1,0 +1,46 @@
+$ codemap search store --graph
+exit 0
+--- stderr, 0 bytes
+--- stdout, 1897 bytes
+Search: store
+
+Graph fallback: Codebase Memory is unavailable; used working-tree relationship graph.
+
+Relationship matches:
+  - src/index.ts: code file in typescript; 19 lines; 1 functions; imports 5 project files.
+      imports: src/model/user.ts
+      imports: src/server/http.ts
+      imports: src/store/store.ts
+      imports: src/ui/Greeting.tsx
+      imports: src/util/index.ts
+  - src/model/user.ts: code file in typescript; 20 lines; 3 functions, 1 classes.
+      imported by: src/index.ts
+      contains: constructor in src/model/user.ts
+      contains: display in src/model/user.ts
+      contains: userLabel in src/model/user.ts
+      contains: User in src/model/user.ts
+  - src/server/http.ts: code file in typescript; 19 lines; 3 functions, 1 classes; imports 2 project files.
+      imported by: src/index.ts
+      imports: src/server/routes.ts
+      imports: src/store/store.ts
+      contains: constructor in src/server/http.ts
+      contains: listen in src/server/http.ts
+  - src/server/routes.ts: code file in typescript; 10 lines; 1 functions; imports 2 project files.
+      imported by: src/server/http.ts
+      imports: src/model/user.ts
+      imports: src/store/store.ts
+      contains: handleRequest in src/server/routes.ts
+      imported by: tests/routes.test.ts
+  - src/store/store.ts: code file in typescript; 18 lines; 1 functions; imports 1 project files.
+      imported by: src/index.ts
+      imported by: src/server/http.ts
+      imported by: src/server/routes.ts
+      imports: src/model/user.ts
+      contains: createStore in src/store/store.ts
+  - createStore in src/store/store.ts: createStore in src/store/store.ts.
+      in: src/store/store.ts
+  - src/util/index.ts: code file in typescript; 2 lines; imports 2 project files.
+      imported by: src/index.ts
+      imports: src/util/math.ts
+      imports: src/util/strings.ts
+      imported by: tests/store.test.ts

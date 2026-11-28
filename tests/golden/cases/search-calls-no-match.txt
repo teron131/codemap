@@ -1,0 +1,5 @@
+$ codemap search calls neverCalledAnywhere
+exit 1
+--- stderr, 0 bytes
+--- stdout, 11 bytes
+No matches

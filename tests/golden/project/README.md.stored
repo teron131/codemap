@@ -1,0 +1,44 @@
+<h1 align="center">🚀 Fixture App</h1>
+
+<p align="center">
+  <img src="docs/logo.png" alt="logo" width="120">
+  <img src="https://example.com/badge.svg" alt="badge">
+</p>
+
+<h2>Overview &amp; goals</h2>
+
+<p>A small app for testing.<br>
+It mixes <b>HTML</b> &amp; Markdown.</p> Text right after a closed element in the same block.
+
+Fixture app exercising edge cases: café, naïve, 日本語のテキスト, and 🎉.
+
+> A blockquote about the **pipeline** and its résumé.
+
+## 🧭 *Getting* **started**
+
+1. Install with `pnpm install`.
+2. Run `pnpm dev`.
+
+3. Third step continues.
+4. Fourth step.
+
+- Unordered item
+- Another item with `code`
+
+<details>
+<summary>Advanced options</summary>
+
+<ul>
+  <li>Option one</li>
+  <li>Option two &lt;beta&gt;</li>
+</ul>
+
+</details>
+
+## Architecture
+
+The app lives in `src/`, the shared workspace in `packages/shared/`, and Python in `pyfix/`.
+
+### Données et 数据
+
+Accented and CJK heading text.

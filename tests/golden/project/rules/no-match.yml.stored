@@ -1,0 +1,4 @@
+id: none
+language: javascript
+rule:
+  pattern: definitelyNotHere($$$)

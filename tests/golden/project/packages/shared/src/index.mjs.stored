@@ -1,0 +1,7 @@
+/** ESM entry of the shared package. */
+
+export const VERSION = "1.0.0";
+
+export function formatName(name) {
+  return `«${name}»`;
+}

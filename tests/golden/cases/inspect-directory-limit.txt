@@ -1,0 +1,18 @@
+$ codemap inspect src --limit 1
+exit 0
+--- stderr, 0 bytes
+--- stdout, 317 bytes
+# src/
+
+Directory profile: 22 scanned files; defines 28; local imports 8.
+
+## Dense Files
+- src/generated/api.ts: declarations=3228, lines=12914, defines=0, local_imports=0, exports=3228, reexports=0, decorators=0
+- ...
+
+## Incoming Imports
+- tests/routes.test.ts -> src/server/routes.ts
+
+## Files
+- src/bom.ts
+- ...

@@ -1,0 +1,5 @@
+$ codemap summary --project-root does-not-exist
+exit 1
+--- stderr, 58 bytes
+Project root is not a directory: <project>/does-not-exist
+--- stdout, 0 bytes

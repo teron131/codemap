@@ -1,0 +1,19 @@
+// HTTP server façade around the store; routes are registered at startup.
+
+import type { Store } from "../store/store.js";
+import { handleRequest } from "./routes.js";
+
+export class HttpServer {
+  constructor(private readonly store: Store, readonly port: number) {}
+
+  /** Starts listening; returns false when the port is taken. */
+  listen(): boolean {
+    return handleRequest(this.store, "/health") !== "";
+  }
+}
+
+export function startServer(store: Store, port: number): HttpServer {
+  const server = new HttpServer(store, port);
+  server.listen();
+  return server;
+}

@@ -1,0 +1,5 @@
+$ codemap search match --pattern 'x' ../outside
+exit 1
+--- stderr, 41 bytes
+path is outside project root: ../outside
+--- stdout, 0 bytes

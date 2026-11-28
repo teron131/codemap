@@ -1,0 +1,20 @@
+/**
+ * User model. Names keep their original script: "Zoë", "李雷", "José".
+ */
+
+export class User {
+  constructor(public readonly name: string) {}
+
+  /** Display form; never empty. */
+  display(): string {
+    return this.name || "anonymous";
+  }
+}
+
+// Ünïcode prefix, then userLabel: identifier after non-ASCII text.
+export function userLabel(user: User): string {
+  return `👤 ${user.display()}`;
+}
+
+export const größe = 3;
+export const 名前 = "name";

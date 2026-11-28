@@ -1,0 +1,14 @@
+"""Command-line entry for the report."""
+
+import sys
+
+from pyfix.report import render_report
+
+
+def run(argv: list[str]) -> int:
+    print(render_report(argv))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(run(sys.argv[1:]))

@@ -1,0 +1,7 @@
+/** ES module config loader. */
+
+import { readFileSync } from "node:fs";
+
+export function loadConfig(path: string): Record<string, string> {
+  return JSON.parse(readFileSync(path, "utf8"));
+}

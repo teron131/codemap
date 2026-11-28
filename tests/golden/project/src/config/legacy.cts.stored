@@ -1,0 +1,8 @@
+/** CommonJS config shim for older tooling. */
+
+const fs = require("node:fs");
+const { formatName } = require("@fixture/shared");
+
+export function legacyConfig(path: string): string {
+  return formatName(fs.readFileSync(path, "utf8"));
+}

@@ -1,0 +1,11 @@
+$ codemap search store --graph --label Function --name-pattern '^create'
+exit 0
+--- stderr, 0 bytes
+--- stdout, 227 bytes
+Search: store
+
+Graph fallback: Codebase Memory is unavailable; used working-tree relationship graph.
+
+Relationship matches:
+  - createStore in src/store/store.ts: createStore in src/store/store.ts.
+      in: src/store/store.ts

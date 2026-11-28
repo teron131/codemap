@@ -1,0 +1,36 @@
+$ codemap inspect pyfix/parser.py
+exit 0
+--- stderr, 0 bytes
+--- stdout, 918 bytes
+# pyfix/parser.py
+
+pyfix/parser.py: code file in python; 25 lines; 4 functions, 1 classes.
+
+## Navigation Context
+- role: high-centrality source
+- why: selected by import relationship evidence
+- evidence: Source file with 3 incoming and 0 outgoing import edges.
+
+## Imports
+- imported by: pyfix/__init__.py
+- imported by: pyfix/report.py
+- imported by: tests/test_parser.py
+
+## Classes In File
+- Parser in pyfix/parser.py:8
+
+## Contains
+- __init__ in pyfix/parser.py:11
+- tokens in pyfix/parser.py:14
+- parse_line in pyfix/parser.py:19
+- größe in pyfix/parser.py:24
+
+## Functions In File
+- pyfix/parser.py::parse_line: 3 lines
+- pyfix/parser.py::Parser.__init__: 2 lines
+- pyfix/parser.py::Parser.tokens: 2 lines
+- pyfix/parser.py::größe: 2 lines
+
+## File Profile
+- declarations=3, lines=25, defines=3, local_imports=0, exports=0, reexports=0, decorators=0
+- samples: Parser, __init__, tokens, parse_line, größe

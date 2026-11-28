@@ -1,0 +1,5 @@
+// File with CRLF line endings.
+
+export function crlfJoin(parts: string[]): string {
+  return parts.join("\r\n");
+}

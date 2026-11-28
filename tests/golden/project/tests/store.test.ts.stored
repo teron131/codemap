@@ -1,0 +1,9 @@
+import { createStore } from "../src/store/store.js";
+import { userLabel, User } from "../src/model/user.js";
+import { clamp } from "@util";
+
+export function testStore(): boolean {
+  const store = createStore();
+  store.set("a", new User("Zoë"));
+  return userLabel(store.get("a")).includes("Zoë") && clamp(5, 0, 3) === 3;
+}

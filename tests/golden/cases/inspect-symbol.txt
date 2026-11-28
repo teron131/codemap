@@ -1,0 +1,19 @@
+$ codemap inspect createStore
+exit 0
+--- stderr, 0 bytes
+--- stdout, 459 bytes
+# createStore in src/store/store.ts:10
+
+createStore in src/store/store.ts.
+
+## Navigation Context
+- role: high-centrality source
+- why: selected by import relationship evidence
+- evidence: Source file with 5 incoming and 1 outgoing import edges.
+
+## Function Profile
+- file: src/store/store.ts, lines: 10-16
+
+## File Profile
+- declarations=5, lines=18, defines=1, local_imports=1, exports=3, reexports=0, decorators=0
+- samples: ../model/user.js, createStore

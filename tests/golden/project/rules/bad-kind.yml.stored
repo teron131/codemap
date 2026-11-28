@@ -1,0 +1,4 @@
+id: bad-kind
+language: typescript
+rule:
+  kind: no_such_node_kind

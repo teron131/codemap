@@ -1,0 +1,43 @@
+$ codemap summary
+exit 0
+--- stderr, 0 bytes
+--- stdout, 1145 bytes
+# project
+
+## Overview
+
+### README Outline
+- Fixture App
+  - Overview & goals
+  - Architecture
+    - Données et 数据
+
+### Overview & goals
+A small app for testing.
+
+It mixes HTML & Markdown.
+
+Text right after a closed element in the same block.
+
+Fixture app exercising edge cases: café, naïve, 日本語のテキスト, and 🎉.
+
+> A blockquote about the pipeline and its résumé.
+
+### Architecture
+The app lives in src/, the shared workspace in packages/shared/, and Python in pyfix/.
+
+### Languages
+TypeScript 60.3% · Python 24% · JavaScript 15.7%
+
+## Structural Signals — role · imports
+- coordination · src → src/model, src/server, src/store, src/ui, src/util
+- foundation · src, src/server, src/store → src/model · imported by 50% of modules
+
+_Codebase Memory unavailable; most-called symbols and clusters omitted. Reason: Codebase Memory integration is disabled._
+
+## Public API — selected by shallowest entry, most importers, most modules exposed
+Defining exports shown where clear.
+src/index.ts — Entry point wiring the server, the store, and the shared formatting package.
+├─ model
+└─ util
+   └─ math

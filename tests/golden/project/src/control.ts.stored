@@ -1,0 +1,6 @@
+// Control characters: bell  and escape [31m inside a comment.
+
+export const ansiRed = "[31mred[0m";
+export function ringBell(): string {
+  return "";
+}

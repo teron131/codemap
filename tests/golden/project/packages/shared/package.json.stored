@@ -1,0 +1,10 @@
+{
+  "name": "@fixture/shared",
+  "version": "1.0.0",
+  "exports": {
+    ".": {
+      "import": "./src/index.mjs",
+      "require": "./src/index.cjs"
+    }
+  }
+}

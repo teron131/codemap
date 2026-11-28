@@ -1,0 +1,5 @@
+$ codemap search match --pattern 'größe' src/model/user.ts
+exit 0
+--- stderr, 0 bytes
+--- stdout, 33 bytes
+src/model/user.ts:19:14: größe
