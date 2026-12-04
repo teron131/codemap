@@ -219,49 +219,58 @@ function sourceModuleName(filePath: string): string {
     .join(".");
 }
 
-/** Reads a symbol docstring, then falls back to its owning file overview. */
-export function symbolDescription(
+/** Descriptions are keyed by the requested symbols and fall back to their file overviews. */
+export function symbolDescriptions(
   source: SourceContext,
-  symbol: SourceSymbol | null,
-): string | null {
-  if (symbol === null || !source.root) {
-    return null;
+  symbols: SourceSymbol[],
+): Map<SourceSymbol, string | null> {
+  loadReports(
+    source,
+    symbols.map((symbol) => symbol.file),
+  );
+  return new Map(
+    symbols.map((symbol) => [symbol, symbolDescription(source.reports.get(symbol.file), symbol)]),
+  );
+}
+
+/** Returns the first sentence of each file overview's first line, or null without an overview. */
+export function fileDescriptions(
+  source: SourceContext,
+  files: string[],
+): Map<string, string | null> {
+  loadReports(source, files);
+  return new Map(files.map((file) => [file, fileDescription(source.reports.get(file))]));
+}
+
+/** Batches uncached paths and records missing reports too, so each file is parsed at most once per summary. */
+function loadReports(source: SourceContext, files: string[]): void {
+  const missing = [...new Set(files)].filter((file) => !source.reports.has(file));
+  if (!source.root || missing.length === 0) {
+    return;
   }
-  const report = fileReport(source, symbol.file);
-  if (report === null) {
+  const reports = collectReports(source.root, { focusFiles: missing });
+  const byPath = new Map(reports.map((report) => [report.path, report]));
+  for (const file of missing) {
+    source.reports.set(file, byPath.get(path.resolve(source.root, file)) ?? null);
+  }
+}
+
+function symbolDescription(
+  report: FileReport | null | undefined,
+  { name, line }: SourceSymbol,
+): string | null {
+  if (report == null) {
     return null;
   }
   const docstring =
-    symbolDocstring(report, {
-      kind: "function",
-      name: symbol.name,
-      line: symbol.line,
-    }) ??
-    symbolDocstring(report, {
-      kind: "class",
-      name: symbol.name,
-      line: symbol.line,
-    });
-  return shortDescription(docstring) ?? fileDescription(source, symbol.file);
+    symbolDocstring(report, { kind: "function", name, line }) ??
+    symbolDocstring(report, { kind: "class", name, line });
+  return shortDescription(docstring) ?? fileDescription(report);
 }
 
-/** The first sentence of the file overview's first line; null without an overview. */
-export function fileDescription(source: SourceContext, file: string): string | null {
-  const report = fileReport(source, file);
-  const preview = report === null ? null : docstringPreview(report.fileDocstring);
+function fileDescription(report: FileReport | null | undefined): string | null {
+  const preview = docstringPreview(report?.fileDocstring ?? null);
   return preview === "none" ? null : shortDescription(preview);
-}
-
-/** Parses each file's documentation at most once within this summary, including failed or missing reports. */
-function fileReport(source: SourceContext, file: string): FileReport | null {
-  if (!source.root) {
-    return null;
-  }
-  if (!source.reports.has(file)) {
-    const [, reports] = collectReports(source.root, { focusFiles: [file] });
-    source.reports.set(file, reports[0] ?? null);
-  }
-  return source.reports.get(file) ?? null;
 }
 
 /** Keeps descriptions to their first meaningful prose sentence. */

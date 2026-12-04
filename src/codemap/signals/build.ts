@@ -1,10 +1,12 @@
-/** Computes only the requested working-tree signal sections from one scan of the discovered files. */
+/** Computes the requested working-tree signals from one source scan and owns which files and declarations earn documentation previews. */
 import path from "node:path";
 
 import {
-  buildDocstringSignals,
+  collectReports,
   DOCSTRING_SUFFIXES,
-  type DocstringSignals,
+  docstringPreview,
+  type FileReport,
+  type FunctionReport,
 } from "../source/docstrings/index.js";
 import {
   type FileMetrics,
@@ -22,6 +24,7 @@ import {
 } from "./file-profile.js";
 import { functionLengthsByLanguage } from "./function-lengths.js";
 import type {
+  DocstringSignals,
   FileProfileRow,
   FunctionLengthSection,
   SignalLanguage,
@@ -43,6 +46,30 @@ export type SignalSectionName = keyof SignalSections;
 
 const DOCSTRING_SIGNAL_FILE_LIMIT = 3;
 const DOCSTRING_SIGNAL_FUNCTION_LIMIT = 6;
+
+const LIKELY_MAIN_FUNCTION_NAMES = new Set([
+  "main",
+  "run",
+  "start",
+  "serve",
+  "cli",
+  "app",
+  "create_app",
+  "build_app",
+  "invoke",
+  "execute",
+  "handler",
+]);
+
+const LIKELY_MAIN_FUNCTION_PREFIXES = [
+  "build_",
+  "create_",
+  "load_",
+  "fetch_",
+  "resolve_",
+  "get_",
+  "display_",
+] as const;
 
 export function buildSignalSections(
   root: string,
@@ -124,21 +151,86 @@ function buildRelationshipsSection(
 
 function buildDocstringSignalSection(root: string, rankedFiles: string[]): DocstringSignals {
   const focusFiles = rankedFiles.slice(0, DOCSTRING_SIGNAL_FILE_LIMIT);
-  if (focusFiles.length === 0) {
-    return {
-      files_considered: 0,
-      python_files_considered: 0,
-      typescript_files_considered: 0,
-      file_docstrings: { present: 0, total: 0 },
-      file_docstring_previews: [],
-      likely_main_function_docstrings: [],
-    };
+  // The report collector treats an empty focus as discovery; this section must instead stay empty.
+  const reports = focusFiles.length === 0 ? [] : collectReports(root, { focusFiles });
+  const pythonFiles = reports.filter((report) =>
+    PYTHON_SUFFIXES.has(path.extname(report.path)),
+  ).length;
+  const typescriptFiles = reports.filter((report) =>
+    TYPESCRIPT_SUFFIXES.has(path.extname(report.path)),
+  ).length;
+  const functions: DocstringSignals["likely_main_function_docstrings"] = [];
+  for (const report of reports) {
+    const remaining = DOCSTRING_SIGNAL_FUNCTION_LIMIT - functions.length;
+    if (remaining === 0) break;
+    for (const { qualifiedName, definition } of rankedFunctions(report).slice(0, remaining)) {
+      functions.push({
+        file: report.displayPath,
+        qualified_name: qualifiedName,
+        line: definition.lineno,
+        inputs: definition.inputs,
+        outputs: definition.outputs,
+        docstring_preview: docstringPreview(definition.docstring),
+      });
+    }
   }
-  return buildDocstringSignals(root, {
-    focusFiles,
-    maxFiles: DOCSTRING_SIGNAL_FILE_LIMIT,
-    maxFunctions: DOCSTRING_SIGNAL_FUNCTION_LIMIT,
+  return {
+    files_considered: reports.length,
+    python_files_considered: pythonFiles,
+    typescript_files_considered: typescriptFiles,
+    file_docstrings: {
+      present: reports.filter((report) => report.fileDocstring).length,
+      total: reports.length,
+    },
+    file_docstring_previews: reports.map((report) => ({
+      file: report.displayPath,
+      preview: docstringPreview(report.fileDocstring),
+    })),
+    likely_main_function_docstrings: functions,
+  };
+}
+
+// Recurse through functions, but only take methods from top-level classes in this compact view.
+function rankedFunctions(
+  report: FileReport,
+): Array<{ qualifiedName: string; definition: FunctionReport }> {
+  const candidates: Array<{ qualifiedName: string; definition: FunctionReport }> = [];
+  function append(definition: FunctionReport, owner?: string): void {
+    const qualifiedName = owner === undefined ? definition.name : `${owner}.${definition.name}`;
+    candidates.push({ qualifiedName, definition });
+    for (const nested of definition.nestedFunctions) append(nested, qualifiedName);
+  }
+
+  for (const definition of report.functions) append(definition);
+  for (const { name, methods } of report.classes) {
+    for (const method of methods) append(method, name);
+  }
+  return candidates.sort(({ definition: left }, { definition: right }) => {
+    const [leftUndocumented, leftDunder, leftNameRank] = functionPriority(left);
+    const [rightUndocumented, rightDunder, rightNameRank] = functionPriority(right);
+    return (
+      leftUndocumented - rightUndocumented ||
+      leftDunder - rightDunder ||
+      leftNameRank - rightNameRank ||
+      left.lineno - right.lineno
+    );
   });
+}
+
+function functionPriority(
+  report: FunctionReport,
+): [undocumented: number, dunder: number, nameRank: number] {
+  const name = report.name.toLowerCase();
+  const undocumented = report.docstring ? 0 : 1;
+  const dunder = name.startsWith("__") && name.endsWith("__") ? 1 : 0;
+  const nameRank = mainFunctionNameRank(name);
+  return [undocumented, dunder, nameRank];
+}
+
+function mainFunctionNameRank(name: string): number {
+  if (LIKELY_MAIN_FUNCTION_NAMES.has(name)) return 0;
+  if (LIKELY_MAIN_FUNCTION_PREFIXES.some((prefix) => name.startsWith(prefix))) return 1;
+  return name.startsWith("_") ? 3 : 2;
 }
 
 function sumOf(scannedFiles: FileMetrics[], count: (metrics: FileMetrics) => number): number {

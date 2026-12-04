@@ -191,7 +191,7 @@ describe("Python documentation reports", () => {
 function reportFor(source: string) {
   const filePath = path.join(workDir, "sample.py");
   writeFileSync(filePath, source);
-  const [, reports] = collectReports(filePath);
+  const reports = collectReports(filePath);
   expect(reports).toHaveLength(1);
   return reports[0]!;
 }

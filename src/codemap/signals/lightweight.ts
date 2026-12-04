@@ -20,7 +20,6 @@ import type { DenseFileRow, SignalLanguage, SignalRow } from "./schema.js";
 import { functionUsageRows } from "./usage.js";
 
 const LIGHTWEIGHT_SIGNAL_LANGUAGES = new Set(["javascript", "jsx", "python", "tsx", "typescript"]);
-/** Limits syntax parsing independently from final output budgeting. */
 const LIGHTWEIGHT_SIGNAL_PARSE_LIMIT = 100;
 
 export function buildLightweightSignalPayload(

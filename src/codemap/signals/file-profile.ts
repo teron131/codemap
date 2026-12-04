@@ -2,7 +2,7 @@
 import { numberValue } from "../json-utils.js";
 import type { FileMetrics } from "../source/scanner/index.js";
 import { compareText } from "../text-utils.js";
-import type { DenseFileRow, FileCountRow, FileProfileRow, FileSignalCounters } from "./schema.js";
+import type { FileCountRow, FileProfileRow, FileSignalCounters, SignalRow } from "./schema.js";
 
 const HUB_LIMIT = 3;
 
@@ -31,8 +31,8 @@ export function fileProfileRow(metrics: FileMetrics): FileProfileRow {
   };
 }
 
-/** Formats the dense-file counters shared by signals and inspect output. */
-export function denseFileCounters(item: DenseFileRow): string {
+/** Unparsed lightweight rows omit unavailable counters rather than printing zero. */
+export function denseFileCounters(item: SignalRow): string {
   const counters = [`${denseFileScoreText(item)}${sourceLineDetail(item)}`];
   appendKnownCounter(counters, item, "defines", "defines");
   appendKnownCounter(counters, item, "imports_local", "local_imports");
@@ -42,10 +42,9 @@ export function denseFileCounters(item: DenseFileRow): string {
   return counters.join(", ");
 }
 
-/** Absent counters, as in unparsed lightweight rows, are omitted rather than shown as zero. */
 function appendKnownCounter(
   counters: string[],
-  item: DenseFileRow,
+  item: SignalRow,
   key: keyof FileSignalCounters,
   label: string,
 ): void {
@@ -54,12 +53,12 @@ function appendKnownCounter(
   }
 }
 
-function denseFileScoreText(item: DenseFileRow): string {
+function denseFileScoreText(item: SignalRow): string {
   const label = item.total_label === "lines" ? "lines" : "declarations";
   return `${label}=${numberValue(item.total)}`;
 }
 
-function sourceLineDetail(item: DenseFileRow): string {
+function sourceLineDetail(item: SignalRow): string {
   const lines = Number(item.lines ?? 0);
   return lines > 0 ? `, lines=${lines}` : "";
 }

@@ -1,4 +1,4 @@
-/** Scans source files through one batched ast-grep run and dispatches each file's matches to the scanner for its language. */
+/** Runs ast-grep in batches and dispatches matches to the language scanners, retaining file metrics rather than matches from previous batches. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 

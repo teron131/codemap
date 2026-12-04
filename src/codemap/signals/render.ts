@@ -1,10 +1,9 @@
 /** Text rendering for `signals`, one Markdown section per payload section. Ranking headings state their sort criteria without judging the rows. */
 import { arrayValue, numberValue, recordValue } from "../json-utils.js";
 import { backendOnlyCoverageLine } from "../source/extraction/index.js";
+import { denseFileCounters } from "./file-profile.js";
 import { languageRows, rankDefinitionRowsByMentions, rankFunctionRowsByLength } from "./payload.js";
 import type { SignalRow, SignalSection } from "./schema.js";
-
-type Row = SignalRow;
 
 export function renderSignalText(payload: Record<string, unknown>, section: SignalSection): string {
   const lines = [SIGNAL_TITLES[section], ""];
@@ -40,7 +39,7 @@ export function renderSignalText(payload: Record<string, unknown>, section: Sign
   if (section === "top") {
     appendTop(lines, payload);
   } else if ("functionMetrics" in payload) {
-    const functionMetrics = arrayValue<Row>(payload.functionMetrics);
+    const functionMetrics = arrayValue<SignalRow>(payload.functionMetrics);
     if (functionMetrics.length > 0) {
       appendCompactSignalRows(
         lines,
@@ -73,7 +72,7 @@ export function renderSignalText(payload: Record<string, unknown>, section: Sign
     appendLengths(lines, recordValue(payload.lengths));
   }
   if ("files" in payload) {
-    appendFiles(lines, arrayValue<Row>(payload.files));
+    appendFiles(lines, arrayValue<SignalRow>(payload.files));
   }
   return `${lines.join("\n")}\n`;
 }
@@ -92,9 +91,9 @@ const SIGNAL_TITLES: Record<SignalSection, string> = {
 };
 
 function appendTop(lines: string[], top: Record<string, unknown>): void {
-  const functionMetrics = arrayValue<Row>(top.functionMetrics);
-  const functionsByMentions = arrayValue<Row>(top.functionsByMentions);
-  const variablesByNameLength = arrayValue<Row>(top.variablesByNameLength);
+  const functionMetrics = arrayValue<SignalRow>(top.functionMetrics);
+  const functionsByMentions = arrayValue<SignalRow>(top.functionsByMentions);
+  const variablesByNameLength = arrayValue<SignalRow>(top.variablesByNameLength);
   if (
     functionMetrics.length === 0 &&
     functionsByMentions.length === 0 &&
@@ -125,7 +124,7 @@ function appendTop(lines: string[], top: Record<string, unknown>): void {
   lines.push("");
 }
 
-function functionMetricRankingTitle(rows: Row[]): string {
+function functionMetricRankingTitle(rows: SignalRow[]): string {
   const backendRows = rows.filter((row) => "cognitive" in row || "cyclomatic" in row).length;
   if (backendRows === 0) {
     return rows.some((row) => "mentions" in row)
@@ -141,8 +140,8 @@ function functionMetricRankingTitle(rows: Row[]): string {
 function appendCompactSignalRows(
   lines: string[],
   title: string,
-  rows: Row[],
-  factsFor: (row: Row) => string[],
+  rows: SignalRow[],
+  factsFor: (row: SignalRow) => string[],
 ): void {
   if (rows.length === 0) {
     return;
@@ -154,7 +153,7 @@ function appendCompactSignalRows(
   lines.push("");
 }
 
-function functionMetricFacts(row: Row): string[] {
+function functionMetricFacts(row: SignalRow): string[] {
   const facts: string[] = [];
   if ("cognitive" in row) {
     facts.push(`cognitive=${numberValue(row.cognitive)}`);
@@ -173,22 +172,22 @@ function functionMetricFacts(row: Row): string[] {
   return facts;
 }
 
-function functionMentionFacts(row: Row): string[] {
+function functionMentionFacts(row: SignalRow): string[] {
   return [`lines=${numberValue(row.lines)}`, `mentions=${numberValue(row.mentions)}`];
 }
 
-function variableNameLengthFacts(row: Row): string[] {
+function variableNameLengthFacts(row: SignalRow): string[] {
   return [`name_length=${numberValue(row.nameLength)}`, `mentions=${numberValue(row.mentions)}`];
 }
 
-function signalLocation(row: Row): string {
+function signalLocation(row: SignalRow): string {
   const path = String(row.path ?? "unknown");
   const line = Number(row.line ?? 0);
   const name = String(row.name ?? "unknown");
   return `${path}${line > 0 ? `:${line}` : ""} ${name}`;
 }
 
-function appendPositiveFact(facts: string[], row: Row, key: string, label: string): void {
+function appendPositiveFact(facts: string[], row: SignalRow, key: string, label: string): void {
   const value = numberValue(row[key]);
   if (value > 0) {
     facts.push(`${label}=${value}`);
@@ -212,12 +211,12 @@ function appendRelationships(lines: string[], relationships: Record<string, unkn
   appendFileCountRows(
     lines,
     "Top Local Import Hubs",
-    arrayValue<Row>(relationships.top_local_import_hubs),
+    arrayValue<SignalRow>(relationships.top_local_import_hubs),
   );
   appendFileCountRows(
     lines,
     "Top Inheritance Hubs",
-    arrayValue<Row>(relationships.top_inheritance_hubs),
+    arrayValue<SignalRow>(relationships.top_inheritance_hubs),
   );
   lines.push("");
 }
@@ -256,7 +255,7 @@ function appendFunctionSignals(lines: string[], payload: Record<string, unknown>
 }
 
 function appendVariableSignals(lines: string[], payload: Record<string, unknown>): void {
-  appendVariableNameLengthRows(lines, arrayValue<Row>(payload.byNameLength));
+  appendVariableNameLengthRows(lines, arrayValue<SignalRow>(payload.byNameLength));
   appendDefinitionRows(
     lines,
     "Variables by Mentions (fewest first)",
@@ -265,7 +264,7 @@ function appendVariableSignals(lines: string[], payload: Record<string, unknown>
   lines.push("");
 }
 
-function appendVariableNameLengthRows(lines: string[], rows: Row[]): void {
+function appendVariableNameLengthRows(lines: string[], rows: SignalRow[]): void {
   if (rows.length === 0) {
     return;
   }
@@ -285,7 +284,7 @@ function appendLengths(lines: string[], lengths: Record<string, unknown>): void 
     ["typescript", "TypeScript"],
   ] as const) {
     const section = recordValue(lengths[key]);
-    const items = arrayValue<Row>(section.items);
+    const items = arrayValue<SignalRow>(section.items);
     if (items.length === 0) {
       continue;
     }
@@ -357,7 +356,7 @@ function binsText(bins: Record<string, unknown>): string {
     .join(", ");
 }
 
-function appendFiles(lines: string[], rows: Row[]): void {
+function appendFiles(lines: string[], rows: SignalRow[]): void {
   lines.push("## File Profiles");
   for (const item of rows) {
     lines.push(`- ${item.file}: ${denseFileCounters(item)}`);
@@ -375,12 +374,12 @@ function appendDocstringSignals(lines: string[], payload: Record<string, unknown
   appendDocstringPreviewRows(
     lines,
     "File Docstring Previews",
-    arrayValue<Row>(payload.file_docstring_previews),
+    arrayValue<SignalRow>(payload.file_docstring_previews),
   );
   appendDocstringPreviewRows(
     lines,
     "Likely Main Function Docstrings",
-    arrayValue<Row>(payload.likely_main_function_docstrings),
+    arrayValue<SignalRow>(payload.likely_main_function_docstrings),
     { includeLine: true },
   );
   lines.push("");
@@ -394,7 +393,7 @@ function appendDocstrings(lines: string[], payload: Record<string, unknown>): vo
   lines.push(
     `- definitions: ${payload.functions ?? 0} functions, ${payload.class_methods ?? 0} methods, ${payload.classes ?? 0} classes`,
   );
-  const reports = arrayValue<Row>(payload.file_reports);
+  const reports = arrayValue<SignalRow>(payload.file_reports);
   if (reports.length === 0) {
     lines.push("- none");
     lines.push("");
@@ -404,17 +403,17 @@ function appendDocstrings(lines: string[], payload: Record<string, unknown>): vo
     const file = String(report.file ?? "");
     const preview = previewText(report.file_docstring_preview);
     lines.push(`- ${file}: file=${preview}`);
-    appendDefinitionPreviewChildren(lines, arrayValue<Row>(report.functions), {
+    appendDefinitionPreviewChildren(lines, arrayValue<SignalRow>(report.functions), {
       prefix: "function",
     });
-    appendDefinitionPreviewChildren(lines, arrayValue<Row>(report.classes), {
+    appendDefinitionPreviewChildren(lines, arrayValue<SignalRow>(report.classes), {
       prefix: "class",
     });
   }
   lines.push("");
 }
 
-function appendDefinitionRows(lines: string[], title: string, rows: Row[]): void {
+function appendDefinitionRows(lines: string[], title: string, rows: SignalRow[]): void {
   lines.push(`## ${title}`);
   if (rows.length === 0) {
     lines.push("- none");
@@ -442,7 +441,7 @@ function appendDefinitionRows(lines: string[], title: string, rows: Row[]): void
 function appendDocstringPreviewRows(
   lines: string[],
   title: string,
-  rows: Row[],
+  rows: SignalRow[],
   { includeLine = false }: { includeLine?: boolean } = {},
 ): void {
   lines.push(`### ${title}`);
@@ -461,7 +460,7 @@ function appendDocstringPreviewRows(
 
 function appendDefinitionPreviewChildren(
   lines: string[],
-  rows: Row[],
+  rows: SignalRow[],
   { prefix }: { prefix: string },
 ): void {
   for (const row of rows) {
@@ -469,14 +468,14 @@ function appendDefinitionPreviewChildren(
     const line = row.line ? `:${row.line}` : "";
     lines.push(`  - ${prefix} ${name}${line}: ${previewText(row.docstring_preview)}`);
     if (prefix === "class") {
-      appendDefinitionPreviewChildren(lines, arrayValue<Row>(row.methods), {
+      appendDefinitionPreviewChildren(lines, arrayValue<SignalRow>(row.methods), {
         prefix: "method",
       });
-      appendDefinitionPreviewChildren(lines, arrayValue<Row>(row.nested_classes), {
+      appendDefinitionPreviewChildren(lines, arrayValue<SignalRow>(row.nested_classes), {
         prefix: "class",
       });
     } else {
-      appendDefinitionPreviewChildren(lines, arrayValue<Row>(row.nested_functions), {
+      appendDefinitionPreviewChildren(lines, arrayValue<SignalRow>(row.nested_functions), {
         prefix,
       });
     }
@@ -488,35 +487,7 @@ function previewText(value: unknown): string {
   return text || "none";
 }
 
-/** Formats the dense-file counters shared by signals and inspect output. */
-export function denseFileCounters(item: Row): string {
-  const counters = [`${denseFileScoreText(item)}${sourceLineDetail(item)}`];
-  appendKnownCounter(counters, item, "defines", "defines");
-  appendKnownCounter(counters, item, "imports_local", "local_imports");
-  appendKnownCounter(counters, item, "exports", "exports");
-  appendKnownCounter(counters, item, "reexports_local", "reexports");
-  appendKnownCounter(counters, item, "decorators", "decorators");
-  return counters.join(", ");
-}
-
-/** Absent counters, as in unparsed lightweight rows, are omitted rather than shown as zero. */
-function appendKnownCounter(counters: string[], item: Row, key: string, label: string): void {
-  if (key in item) {
-    counters.push(`${label}=${numberValue(item[key])}`);
-  }
-}
-
-function denseFileScoreText(item: Row): string {
-  const label = item.total_label === "lines" ? "lines" : "declarations";
-  return `${label}=${numberValue(item.total)}`;
-}
-
-function sourceLineDetail(item: Row): string {
-  const lines = Number(item.lines ?? 0);
-  return lines > 0 ? `, lines=${lines}` : "";
-}
-
-function appendFileCountRows(lines: string[], title: string, rows: Row[]): void {
+function appendFileCountRows(lines: string[], title: string, rows: SignalRow[]): void {
   if (rows.length === 0) {
     return;
   }

@@ -230,7 +230,7 @@ describe("TypeScript-family scanner", () => {
       return filePath;
     });
 
-    const [, reports] = collectReports(workDir, { focusFiles });
+    const reports = collectReports(workDir, { focusFiles });
     expect(reports.map((report) => report.displayPath).sort()).toEqual(
       focusFiles.map((filePath) => path.basename(filePath)).sort(),
     );

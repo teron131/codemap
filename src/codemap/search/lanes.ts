@@ -1,5 +1,6 @@
 /** Orders the `search` lanes so direct paths and definitions answer first, and prints the first lane with an answer. */
-import { DETAILED_ANALYSIS_FILE_LIMIT, workingTreeGraph } from "../source/graph/index.js";
+import { DETAILED_ANALYSIS_FILE_LIMIT } from "../source/extraction/index.js";
+import { workingTreeGraph } from "../source/graph/index.js";
 import { discoverFiles } from "../source/scanner/index.js";
 import {
   printCodebaseMemoryGraphSearch,

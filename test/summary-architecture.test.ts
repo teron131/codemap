@@ -8,9 +8,9 @@ import { isIgnorableFileComment } from "../src/codemap/source/docstrings/typescr
 import { readmeSummaryFromText } from "../src/codemap/summary/architecture/readme.js";
 import {
   buildSourceContext,
-  fileDescription,
+  fileDescriptions,
   resolveSourceSymbol,
-  symbolDescription,
+  symbolDescriptions,
 } from "../src/codemap/summary/architecture/source-context.js";
 
 const workspaceRoot = process.cwd();
@@ -230,19 +230,29 @@ describe("summary source resolution", () => {
       writeFileSync(path.join(workDir, file), text);
     }
     const source = buildSourceContext(workDir);
+    const files = sources.map(([file]) => file);
+    const overviews = fileDescriptions(source, files);
     for (const [file, text, original, updated] of sources) {
-      expect(fileDescription(source, file)).toBe("Coordinates request workflows.");
-      const symbol =
-        source.symbolsByName.get("execute")?.find((candidate) => candidate.file === file) ?? null;
-      expect(symbolDescription(source, symbol)).toBe(original);
+      expect(overviews.get(file)).toBe("Coordinates request workflows.");
       writeFileSync(path.join(workDir, file), text.replace(original, updated));
-      expect(symbolDescription(source, symbol)).toBe(original);
-      const refreshed = buildSourceContext(workDir);
-      const refreshedSymbol =
-        refreshed.symbolsByName.get("execute")?.find((candidate) => candidate.file === file) ??
-        null;
-      expect(symbolDescription(refreshed, refreshedSymbol)).toBe(updated);
     }
+    const symbols = source.symbolsByName.get("execute") ?? [];
+    const originalDescriptions = symbolDescriptions(source, symbols);
+    expect(
+      Object.fromEntries([...originalDescriptions].map(([{ file }, text]) => [file, text])),
+    ).toEqual({
+      "src/workflow.py": "Runs the original request.",
+      "src/workflow.ts": "Runs the original request.",
+    });
+    const refreshed = buildSourceContext(workDir);
+    const refreshedSymbols = refreshed.symbolsByName.get("execute") ?? [];
+    const refreshedDescriptions = symbolDescriptions(refreshed, refreshedSymbols);
+    expect(
+      Object.fromEntries([...refreshedDescriptions].map(([{ file }, text]) => [file, text])),
+    ).toEqual({
+      "src/workflow.py": "Runs the updated request.",
+      "src/workflow.ts": "Runs the updated request.",
+    });
   });
 
   it("uses backend qualification to distinguish the same export name across files", () => {

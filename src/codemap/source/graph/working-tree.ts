@@ -9,9 +9,6 @@ import { buildNodesAndEdges, fileNode } from "./builder.js";
 import type { GraphEdge, GraphNode, GraphPayload } from "./schema.js";
 import { structureForFile } from "./structure.js";
 
-/** File count above which commands skip the detailed working-tree graph and answer from the inventory alone. */
-export const DETAILED_ANALYSIS_FILE_LIMIT = 5_000;
-
 export function relatedEdges(graph: GraphPayload, nodeId: string): GraphEdge[] {
   return graph.edges.filter((edge) => edge.source === nodeId || edge.target === nodeId);
 }

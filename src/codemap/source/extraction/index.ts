@@ -13,6 +13,7 @@ export {
   backendOnlyLanguages,
   categoryForPath,
   CONFIG_BASENAMES,
+  DETAILED_ANALYSIS_FILE_LIMIT,
   LANGUAGE_BY_SUFFIX,
   buildInventory,
   languageForPath,

@@ -1,7 +1,7 @@
 /** Section vocabulary for `signals` and the row shapes its payload builders and text renderers exchange. */
 import type { NumericStats } from "../math-utils.js";
 
-/** Section names the `signals` command accepts, and the order the all-section payload emits. */
+/** Order used in the CLI's invalid-section message, not the JSON field order. */
 export const SIGNAL_SECTION_CHOICES = [
   "all",
   "top",
@@ -83,6 +83,25 @@ export type FunctionLengthSection<TItem extends SignalRow = FunctionLengthItem> 
 export type FileCountRow = {
   file: string;
   count: number;
+};
+
+export type DocstringSignals = {
+  files_considered: number;
+  python_files_considered: number;
+  typescript_files_considered: number;
+  file_docstrings: {
+    present: number;
+    total: number;
+  };
+  file_docstring_previews: Array<{ file: string; preview: string }>;
+  likely_main_function_docstrings: Array<{
+    file: string;
+    qualified_name: string;
+    line: number;
+    inputs: string;
+    outputs: string;
+    docstring_preview: string;
+  }>;
 };
 
 export type UsageSection = {

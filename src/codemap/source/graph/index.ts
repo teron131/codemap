@@ -1,6 +1,5 @@
-/** Working-tree graph construction, per-file structure, and the file-count limit above which commands skip detailed analysis; nothing analyzed is persisted. */
+/** Working-tree graph assembly and graph facts shared by search and inspection; no analysis persists across commands. */
 export {
-  DETAILED_ANALYSIS_FILE_LIMIT,
   buildWorkingTreeGraph,
   workingTreeGraph,
   edgeRelationshipLabel,

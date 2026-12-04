@@ -50,6 +50,35 @@ describe("search command handler", () => {
     expect(output).not.toContain("src/b.py");
   });
 
+  it("prefers a short phrase's full spelling, falling back only without a callable match", async () => {
+    writeFileSync(path.join(workDir, "src", "base.py"), "def refresh_from_db():\n    pass\n");
+    writeFileSync(
+      path.join(workDir, "src", "a.py"),
+      "refresh_from_db = False\nread_from_cache = False\n",
+    );
+    writeFileSync(
+      path.join(workDir, "src", "a.ts"),
+      "export function sendQueue() {}\nexport function readCache() {}\n",
+    );
+    writeFileSync(
+      path.join(workDir, "src", "z.ts"),
+      "export const sendToQueue = () => {};\nexport const readFromCache = 1;\n",
+    );
+
+    for (const [phrase, expected, excluded] of [
+      ["refresh from db", "def refresh_from_db", "partial candidates"],
+      ["send to queue", "const sendToQueue", "function sendQueue"],
+      ["read from cache", "function readCache", "const readFromCache"],
+    ] as const) {
+      logSpy.mockClear();
+      await expect(commandSearch([phrase], { projectRoot: workDir, limit: 1 })).resolves.toBe(0);
+      const output = logLines().join("\n");
+      expect(output).toContain("[symbol]");
+      expect(output).toContain(expected);
+      expect(output).not.toContain(excluded);
+    }
+  });
+
   it("keeps a callable candidate when ripgrep yields similarly named state first", async () => {
     const sources = [
       ["src/z.ts", "export const resolveRequest = 1;"],
@@ -1323,6 +1352,7 @@ describe("search command handler", () => {
     await expect(
       commandSearch(["helper"], {
         graph: true,
+        filePattern: "*helper*.ts",
         projectRoot: workDir,
         limit: "2",
       }),
@@ -1333,6 +1363,7 @@ describe("search command handler", () => {
       "Graph fallback: Codebase Memory is unavailable; used working-tree relationship graph.",
     );
     expect(output).toContain("\nRelationship matches:");
+    expect(output).not.toContain("src/app.ts: code file");
     expect(output).toContain("src/helper.ts: code file");
     expect(output).not.toContain("src/helper.ts: src/helper.ts:");
     expect(output).toContain("helper in src/helper.ts");

@@ -1,4 +1,4 @@
-/** Builds a mixed-file inventory for graph sizing and language evidence without claiming syntax support. */
+/** Builds a mixed-file inventory for analysis sizing and language evidence without claiming syntax support. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -10,6 +10,9 @@ import {
   sourceLineCount,
   TYPESCRIPT_LANG_BY_SUFFIX,
 } from "../scanner/index.js";
+
+/** Shared cutoff for bounded working-tree views; the inventory itself does not drop files at the cutoff. */
+export const DETAILED_ANALYSIS_FILE_LIMIT = 5_000;
 
 export type InventoryEntry = {
   path: string;

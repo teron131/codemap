@@ -1,4 +1,5 @@
 /** Per-file measurement record that both language scanners fill and inspection, signals, and graph extraction share. */
+
 /** `span` counts lines from `startLine`; `identifier` is `relPath::name`, with Python qualifying nested names by their scopes as in `a.py::Outer.inner`. */
 export type FunctionSpan = {
   name: string;

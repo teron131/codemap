@@ -1,6 +1,6 @@
-/** The `--graph` filter set and the text and glob matching both graph lanes apply to it. */
+/** Shared `--graph` filter vocabulary, with name matching in both lanes and path glob matching for the working-tree graph. */
 
-/** Filters the backend graph lane and its working-tree fallback both honor. */
+/** Relationship, degree, and entrypoint filters require the working-tree graph because ranked backend rows carry no edges. */
 export type GraphSearchFilters = {
   label?: string;
   namePattern?: string;
@@ -32,24 +32,13 @@ export function hasGraphFilters(filters: GraphSearchFilters): boolean {
   return GRAPH_FILTER_KEYS.some((key) => filters[key] !== undefined && filters[key] !== false);
 }
 
-export type TextFilterOptions = {
-  exact?: boolean;
-};
-
-/** Applies an exact or regex text filter while treating invalid regexes literally. */
-export function matchesTextFilter(
-  value: string | null,
-  filter: string | undefined,
-  { exact = false }: TextFilterOptions = {},
-): boolean {
+/** Matches a regex, treating an invalid one such as `[` as a literal substring. */
+export function matchesTextFilter(value: string | null, filter: string | undefined): boolean {
   if (filter === undefined) {
     return true;
   }
   if (value === null) {
     return false;
-  }
-  if (exact) {
-    return value === filter;
   }
   try {
     return new RegExp(filter).test(value);
@@ -58,21 +47,31 @@ export function matchesTextFilter(
   }
 }
 
-/** Only `*` is special and it also crosses `/`, so `src/*.ts` matches `src/a/b.ts`; the pattern must cover the whole path. */
-export function matchesGlobFilter(value: string | null, filter: string | undefined): boolean {
+/** Only `*` is special, spanning any text (including `/`) except line breaks, so `src/*.ts` matches `src/a/b.ts`; the pattern must cover the whole path. */
+export function filePathFilter(filter: string | undefined): (value: string) => boolean {
   if (filter === undefined) {
-    return true;
+    return () => true;
   }
-  if (value === null) {
-    return false;
+  const [prefix = "", ...literals] = filter.split("*");
+  const suffix = literals.pop();
+  if (suffix === undefined) {
+    return (value) => value === prefix;
   }
-  return globPatternRegex(filter).test(value);
-}
-
-function globPatternRegex(pattern: string): RegExp {
-  const source = pattern
-    .split("*")
-    .map((part) => part.replace(/[\\^$+?.()|[\]{}]/g, "\\$&"))
-    .join(".*");
-  return new RegExp(`^${source}$`);
+  const lineBreak = /[\n\r\u2028\u2029]/;
+  // Taking the shortest gap to the next literal leaves all later matches possible without backtracking.
+  return (value) => {
+    if (!value.startsWith(prefix) || !value.endsWith(suffix)) {
+      return false;
+    }
+    let offset = prefix.length;
+    const end = value.length - suffix.length;
+    for (const literal of literals) {
+      const start = value.indexOf(literal, offset);
+      if (start < 0 || lineBreak.test(value.slice(offset, start))) {
+        return false;
+      }
+      offset = start + literal.length;
+    }
+    return offset <= end && !lineBreak.test(value.slice(offset, end));
+  };
 }

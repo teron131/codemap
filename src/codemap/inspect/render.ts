@@ -6,9 +6,9 @@ import {
   backendOnlyCoverageLine,
   backendOnlyLanguages,
   buildInventory,
+  DETAILED_ANALYSIS_FILE_LIMIT,
 } from "../source/extraction/index.js";
 import {
-  DETAILED_ANALYSIS_FILE_LIMIT,
   edgeRelationshipLabel,
   type GraphEdge,
   type GraphNode,
@@ -17,7 +17,7 @@ import {
   relatedEdges,
 } from "../source/graph/index.js";
 import type { FileMetrics } from "../source/scanner/index.js";
-import { type InspectMetrics, workingTreeInspectGraph } from "./graph.js";
+import { workingTreeInspectGraph } from "./graph.js";
 import {
   buildLikelyEntries,
   buildPathRankedLikelyEntries,
@@ -28,6 +28,8 @@ import {
   appendLikelyEntryContext,
   appendListSection,
   appendSymbolProfile,
+  inspectionProfiles,
+  type InspectMetrics,
   renderDirectoryProfile,
   renderLightweightDirectoryInspection,
   renderLightweightFileInspection,
@@ -67,21 +69,20 @@ export function renderWorkingTreeInspection(
       return inspection;
     }
   }
-  const [graph, metrics, fileMetricsByPath] = workingTreeInspectGraph(
+  const { graph, files, metricsByPath } = workingTreeInspectGraph(
     root,
     target,
     inventory,
     backendFiles,
   );
-  return renderInspection(root, graph, metrics, target, {
+  return renderInspection(root, graph, inspectionProfiles(files), target, {
     limit,
     likelyEntries: likelyEntriesByFile(buildLikelyEntries(graph.nodes, graph.edges)),
-    fileMetricsByPath,
+    metricsByPath,
     backendOnlyPaths: backendFiles.map((file) => file.relPath),
   });
 }
 
-/** Keys likely-entry rows by their source file path. */
 function likelyEntriesByFile(entries: LikelyEntry[]): Map<string, LikelyEntry> {
   return new Map(entries.map((entry) => [entry.file, entry]));
 }
@@ -153,12 +154,12 @@ function renderInspection(
   {
     limit,
     likelyEntries,
-    fileMetricsByPath,
+    metricsByPath,
     backendOnlyPaths,
   }: {
     limit: number;
     likelyEntries: Map<string, LikelyEntry>;
-    fileMetricsByPath: Record<string, FileMetrics | undefined>;
+    metricsByPath: Record<string, FileMetrics | undefined>;
     backendOnlyPaths: string[];
   },
 ): string | null {
@@ -169,7 +170,7 @@ function renderInspection(
     return directoryProfile;
   }
 
-  const candidates = inspectCandidates(graph.nodes, target, fileMetricsByPath);
+  const candidates = inspectCandidates(graph.nodes, target, metricsByPath);
   const node = candidates[0];
   if (node === undefined) {
     return renderVariableProfile(target, metrics, { limit });

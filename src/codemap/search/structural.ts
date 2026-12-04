@@ -25,6 +25,11 @@ export type SyntaxMatch = {
   lines: string;
 };
 
+type MatchContext = {
+  filePath: string;
+  lines: string[];
+};
+
 /** The ast-grep rule-config keys a search passes through to the CLI. */
 export type SyntaxRuleConfig = Pick<AstGrepRule, "rule" | "utils" | "constraints" | "transform">;
 
@@ -110,9 +115,14 @@ export class SyntaxSearch {
         results.set(filePath, matches);
       }
     }
-    return files.flatMap((filePath) =>
-      (results.get(filePath) ?? []).map((match) => this.row(filePath, match)),
-    );
+    return files.flatMap((filePath) => {
+      const matches = results.get(filePath);
+      if (matches === undefined) {
+        return [];
+      }
+      const context = this.matchContext(filePath);
+      return matches.map((match) => matchRow(match, context));
+    });
   }
 
   /** Keeps a separate ordered limit for each rule, filling them in target-file order; throws `AstGrepRuleError` when the CLI rejects a rule or the language. */
@@ -132,13 +142,15 @@ export class SyntaxSearch {
     );
     const groups = rules.map((): SyntaxMatch[] => []);
     for (const filePath of files) {
+      let context: MatchContext | undefined;
       for (const match of results.get(filePath) ?? []) {
         const index = Number(match.rule.slice("rule".length));
         const limit = rules[index]!.limit;
         if (limit !== null && groups[index]!.length >= limit) {
           continue;
         }
-        groups[index]!.push(this.row(filePath, match));
+        context ??= this.matchContext(filePath);
+        groups[index]!.push(matchRow(match, context));
       }
     }
     return groups;
@@ -154,16 +166,10 @@ export class SyntaxSearch {
     );
   }
 
-  private row(filePath: string, match: AstGrepMatch): SyntaxMatch {
+  private matchContext(filePath: string): MatchContext {
     return {
-      engine: "ast-grep",
       filePath: path.relative(this.root, filePath).split(path.sep).join("/"),
-      text: match.text,
-      line: match.startLine + 1,
-      column: match.startColumn + 1,
-      endLine: match.endLine + 1,
-      endColumn: match.endColumn + 1,
-      lines: contextLines(splitLines(this.text(filePath) ?? ""), match.startLine, match.endLine),
+      lines: splitLines(this.text(filePath) ?? ""),
     };
   }
 
@@ -235,13 +241,19 @@ function matchConfigFromRule(rule: Record<string, unknown>): SyntaxRuleConfig {
   return config;
 }
 
-function contextLines(sourceLines: string[], startLine: number, endLine: number): string {
-  if (sourceLines.length === 0) {
-    return "";
-  }
-  const start = Math.max(0, startLine);
-  const end = Math.min(sourceLines.length, endLine + 1);
-  return sourceLines.slice(start, end).join("\n");
+function matchRow(match: AstGrepMatch, { filePath, lines }: MatchContext): SyntaxMatch {
+  return {
+    engine: "ast-grep",
+    filePath,
+    text: match.text,
+    line: match.startLine + 1,
+    column: match.startColumn + 1,
+    endLine: match.endLine + 1,
+    endColumn: match.endColumn + 1,
+    lines: lines
+      .slice(Math.max(0, match.startLine), Math.min(lines.length, match.endLine + 1))
+      .join("\n"),
+  };
 }
 
 function callTarget(name: string): string {

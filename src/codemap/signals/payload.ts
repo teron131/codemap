@@ -13,8 +13,6 @@ import type { FunctionLengthSection, LanguageRows, SignalRow, UsageSection } fro
 
 const STRUCTURAL_SUFFIXES = new Set([...PYTHON_SUFFIXES, ...TYPESCRIPT_SUFFIXES]);
 
-type Row = SignalRow;
-
 export function buildSignalPayload(
   sections: SignalSections,
   { includeTests }: { includeTests: boolean },
@@ -40,7 +38,7 @@ export function buildSignalPayload(
   }
 
   const functionRows = languageRows(recordValue(functions.byMentions));
-  const variableRows = arrayValue<Row>(variables.byNameLength);
+  const variableRows = arrayValue<SignalRow>(variables.byNameLength);
   const stats = {
     source: "workingTree",
     ...(functionRows.length === 0
@@ -120,7 +118,7 @@ function variablePayload(
   };
 }
 
-function isStructuralFileRow(row: Row): boolean {
+function isStructuralFileRow(row: SignalRow): boolean {
   const filePath = rowFile(row);
   if (!filePath || filePath.endsWith("__init__.py")) {
     return false;
@@ -138,7 +136,7 @@ function isStructuralFileRow(row: Row): boolean {
 function lengthSection(
   section: FunctionLengthSection | undefined,
   { includeTests }: { includeTests: boolean },
-): FunctionLengthSection<Row> {
+): FunctionLengthSection<SignalRow> {
   const rows = fileScopedRows(section?.items ?? [], { includeTests });
   return {
     ...describeNumbers(rows.map((row) => Number(row.count ?? 0))),
@@ -146,7 +144,10 @@ function lengthSection(
   };
 }
 
-function fileScopedRows(rows: Row[], { includeTests }: { includeTests: boolean }): Row[] {
+function fileScopedRows(
+  rows: SignalRow[],
+  { includeTests }: { includeTests: boolean },
+): SignalRow[] {
   return rows.filter((row) => {
     const filePath = rowFile(row);
     return !isGeneratedPath(filePath) && (includeTests || !isTestPath(filePath));
@@ -154,7 +155,7 @@ function fileScopedRows(rows: Row[], { includeTests }: { includeTests: boolean }
 }
 
 /** Falls back to the `path::name` identifier: `src/app.ts::run` → `src/app.ts`. */
-function rowFile(row: Row): string {
+function rowFile(row: SignalRow): string {
   const filePath = row.file;
   if (filePath) {
     return String(filePath);
@@ -164,7 +165,7 @@ function rowFile(row: Row): string {
 }
 
 /** Projects either function ranking to the same location and measurement contract. */
-function compactFunctionRows(rows: Row[]): Row[] {
+function compactFunctionRows(rows: SignalRow[]): SignalRow[] {
   return rows.map((row) => ({
     name: String(row.name ?? ""),
     path: String(row.file ?? ""),
@@ -175,7 +176,7 @@ function compactFunctionRows(rows: Row[]): Row[] {
   }));
 }
 
-function variableNameLengthRows(rows: Row[]): Row[] {
+function variableNameLengthRows(rows: SignalRow[]): SignalRow[] {
   return rows
     .slice()
     .sort(
@@ -186,7 +187,7 @@ function variableNameLengthRows(rows: Row[]): Row[] {
     );
 }
 
-function compactVariableNameLengthRows(rows: Row[]): Row[] {
+function compactVariableNameLengthRows(rows: SignalRow[]): SignalRow[] {
   return rows.map((row) => ({
     name: String(row.name ?? ""),
     path: String(row.file ?? ""),
@@ -197,10 +198,10 @@ function compactVariableNameLengthRows(rows: Row[]): Row[] {
 }
 
 /** Flattens `{ python, typescript }` row lists into one list, tagging each row with its language. */
-export function languageRows(payload: Record<string, unknown>): Row[] {
-  const rows: Row[] = [];
+export function languageRows(payload: Record<string, unknown>): SignalRow[] {
+  const rows: SignalRow[] = [];
   for (const language of ["python", "typescript"]) {
-    for (const row of arrayValue<Row>(payload[language])) {
+    for (const row of arrayValue<SignalRow>(payload[language])) {
       rows.push({ language, ...row });
     }
   }
@@ -208,7 +209,7 @@ export function languageRows(payload: Record<string, unknown>): Row[] {
 }
 
 /** Longest first, then fewest mentions. */
-export function rankFunctionRowsByLength(rows: Row[]): Row[] {
+export function rankFunctionRowsByLength(rows: SignalRow[]): SignalRow[] {
   return rows
     .slice()
     .sort(
@@ -223,7 +224,7 @@ export function rankFunctionRowsByLength(rows: Row[]): Row[] {
 }
 
 /** Fewest mentions first, then shortest. */
-export function rankDefinitionRowsByMentions(rows: Row[]): Row[] {
+export function rankDefinitionRowsByMentions(rows: SignalRow[]): SignalRow[] {
   return rows
     .slice()
     .sort(

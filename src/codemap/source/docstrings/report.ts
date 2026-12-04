@@ -1,4 +1,4 @@
-/** Builds docstring signal reports and previews for supported source files. */
+/** Collects syntax-based documentation and formats full docstring reports without choosing which files or symbols Signals should preview. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
@@ -15,8 +15,6 @@ import {
   DOCSTRING_SUFFIXES,
   type FileReport,
   type FunctionReport,
-  LIKELY_MAIN_FUNCTION_NAMES,
-  LIKELY_MAIN_FUNCTION_PREFIXES,
 } from "./models.js";
 import { PYTHON_DOCSTRING_RULES, pythonFileReport } from "./python.js";
 import { TYPESCRIPT_DOCSTRING_RULES, typescriptFileReport } from "./typescript.js";
@@ -62,31 +60,7 @@ export type DocstringsData = {
   file_reports: FileReportPayload[];
 };
 
-export type FilePreview = {
-  file: string;
-  preview: string;
-};
-
 export type SymbolDocstringKind = "class" | "function";
-
-export type DocstringSignals = {
-  files_considered: number;
-  python_files_considered: number;
-  typescript_files_considered: number;
-  file_docstrings: {
-    present: number;
-    total: number;
-  };
-  file_docstring_previews: FilePreview[];
-  likely_main_function_docstrings: Array<{
-    file: string;
-    qualified_name: string;
-    line: number;
-    inputs: string;
-    outputs: string;
-    docstring_preview: string;
-  }>;
-};
 
 function collectSupportedFiles(targetPath: string): string[] {
   if (isFile(targetPath)) {
@@ -97,137 +71,55 @@ function collectSupportedFiles(targetPath: string): string[] {
   );
 }
 
-/** The first non-blank line, cut at a word boundary ending in `...` only past `maxLength`, a sanity cap; missing documentation yields `fallback`, the string `none` by default, never null. */
-export function docstringPreview(
-  docstring: string | null,
-  { fallback = "none", maxLength = 1000 }: { fallback?: string; maxLength?: number } = {},
-): string {
+const DOCSTRING_PREVIEW_LIMIT = 1000;
+
+/** Preserves the first nonblank line unless it exceeds the 1,000-character cap; missing documentation reads as `none`. */
+export function docstringPreview(docstring: string | null): string {
   if (!docstring) {
-    return fallback;
+    return "none";
   }
   const firstLine = docstring
     .split(/\r?\n/)
     .map((line) => line.trim())
     .find(Boolean);
   if (!firstLine) {
-    return fallback;
+    return "none";
   }
-  if (firstLine.length <= maxLength) {
+  if (firstLine.length <= DOCSTRING_PREVIEW_LIMIT) {
     return firstLine;
   }
-  const cut = firstLine.slice(0, maxLength - 3);
+  const cut = firstLine.slice(0, DOCSTRING_PREVIEW_LIMIT - 3);
   const wordEnd = cut.lastIndexOf(" ");
   return `${(wordEnd > 0 ? cut.slice(0, wordEnd) : cut).trimEnd()}...`;
 }
 
-function resolveFocusPathsInOrder(
-  focusFiles: string[],
-  { moduleRoot }: { moduleRoot: string },
-): string[] {
-  return focusFiles.map((rawFocusPath) =>
-    path.isAbsolute(rawFocusPath) ? rawFocusPath : path.resolve(moduleRoot, rawFocusPath),
-  );
-}
-
-function functionPriority(report: FunctionReport): [number, number, number] {
-  const loweredName = report.name.toLowerCase();
-  const hasDocstring = report.docstring ? 0 : 1;
-  const isDunder = loweredName.startsWith("__") && loweredName.endsWith("__") ? 1 : 0;
-  let publicRank = 2;
-  if (LIKELY_MAIN_FUNCTION_NAMES.includes(loweredName as never)) {
-    publicRank = 0;
-  } else if (LIKELY_MAIN_FUNCTION_PREFIXES.some((prefix) => loweredName.startsWith(prefix))) {
-    publicRank = 1;
-  } else if (loweredName.startsWith("_")) {
-    publicRank = 3;
-  }
-  return [hasDocstring, isDunder, publicRank];
-}
-
-function functionSignalCandidates(
-  report: FunctionReport,
-  { ownerName = null }: { ownerName?: string | null } = {},
-): Array<[string, FunctionReport]> {
-  const qualifiedName = ownerName === null ? report.name : `${ownerName}.${report.name}`;
-  const candidates: Array<[string, FunctionReport]> = [[qualifiedName, report]];
-  for (const nestedReport of report.nestedFunctions) {
-    candidates.push(
-      ...functionSignalCandidates(nestedReport, {
-        ownerName: qualifiedName,
-      }),
-    );
-  }
-  return candidates;
-}
-
-function collectSignalFunctions(report: FileReport): Array<[string, FunctionReport]> {
-  const candidates: Array<[string, FunctionReport]> = [];
-  for (const functionReport of report.functions) {
-    candidates.push(...functionSignalCandidates(functionReport));
-  }
-  for (const classReport of report.classes) {
-    for (const methodReport of classReport.methods) {
-      candidates.push(
-        ...functionSignalCandidates(methodReport, {
-          ownerName: classReport.name,
-        }),
-      );
-    }
-  }
-  return candidates.sort((left, right) => {
-    const leftPriority = functionPriority(left[1]);
-    const rightPriority = functionPriority(right[1]);
-    for (let index = 0; index < leftPriority.length; index += 1) {
-      const diff = (leftPriority[index] ?? 0) - (rightPriority[index] ?? 0);
-      if (diff !== 0) {
-        return diff;
-      }
-    }
-    return left[1].lineno - right[1].lineno;
-  });
-}
-
-function functionToDict(
-  report: FunctionReport,
-  { qualifiedName = null }: { qualifiedName?: string | null } = {},
-): FunctionPayload {
-  const currentName = qualifiedName ?? report.name;
+function functionPayload(report: FunctionReport, qualifiedName = report.name): FunctionPayload {
   return {
     name: report.name,
-    qualified_name: currentName,
+    qualified_name: qualifiedName,
     line: report.lineno,
     inputs: report.inputs,
     outputs: report.outputs,
     docstring: report.docstring,
     docstring_preview: docstringPreview(report.docstring),
-    nested_functions: report.nestedFunctions.map((nestedReport) =>
-      functionToDict(nestedReport, {
-        qualifiedName: `${currentName}.${nestedReport.name}`,
-      }),
+    nested_functions: report.nestedFunctions.map((nested) =>
+      functionPayload(nested, `${qualifiedName}.${nested.name}`),
     ),
   };
 }
 
-function classToDict(
-  report: ClassReport,
-  { qualifiedName = null }: { qualifiedName?: string | null } = {},
-): ClassPayload {
-  const currentName = qualifiedName ?? report.name;
+function classPayload(report: ClassReport, qualifiedName = report.name): ClassPayload {
   return {
     name: report.name,
-    qualified_name: currentName,
+    qualified_name: qualifiedName,
     line: report.lineno,
     docstring: report.docstring,
     docstring_preview: docstringPreview(report.docstring),
-    methods: report.methods.map((methodReport) =>
-      functionToDict(methodReport, {
-        qualifiedName: `${currentName}.${methodReport.name}`,
-      }),
+    methods: report.methods.map((method) =>
+      functionPayload(method, `${qualifiedName}.${method.name}`),
     ),
-    nested_classes: report.nestedClasses.map((nestedClass) =>
-      classToDict(nestedClass, {
-        qualifiedName: `${currentName}.${nestedClass.name}`,
-      }),
+    nested_classes: report.nestedClasses.map((nested) =>
+      classPayload(nested, `${qualifiedName}.${nested.name}`),
     ),
   };
 }
@@ -257,26 +149,25 @@ function supportedFocusPaths(paths: string[]): string[] {
   );
 }
 
-/** Returns `[moduleRoot, reports]`, where the module root is `targetPath` or, for a file, its directory; non-empty `focusFiles` replaces discovery. */
+/** Nonempty `focusFiles` replaces discovery and preserves caller order; relative paths resolve against the target directory or a file target's parent. */
 export function collectReports(
   targetPath: string,
   { focusFiles = null }: { focusFiles?: string[] | null } = {},
-): [string, FileReport[]] {
+): FileReport[] {
   const moduleRoot = isDirectory(targetPath) ? targetPath : path.dirname(targetPath);
   const supportedFiles =
     focusFiles !== null && focusFiles.length > 0
-      ? supportedFocusPaths(resolveFocusPathsInOrder(focusFiles, { moduleRoot }))
+      ? supportedFocusPaths(
+          focusFiles.map((file) => (path.isAbsolute(file) ? file : path.resolve(moduleRoot, file))),
+        )
       : collectSupportedFiles(targetPath);
 
-  return [
-    moduleRoot,
-    buildFileReports(
-      supportedFiles.map((filePath) => ({
-        filePath,
-        displayPath: relativePath(filePath, { displayRoot: moduleRoot }),
-      })),
-    ),
-  ];
+  return buildFileReports(
+    supportedFiles.map((filePath) => ({
+      filePath,
+      displayPath: relativePath(filePath, { displayRoot: moduleRoot }),
+    })),
+  );
 }
 
 /** Reads every file once and builds each report as its ast-grep chunk arrives; an unreadable file reports the read error as its `parseError`. */
@@ -318,7 +209,7 @@ function buildFileReports(files: Array<{ filePath: string; displayPath: string }
   );
 }
 
-/** Parses the file afresh; callers already holding its report use `symbolDocstring`. */
+/** Parses the file afresh; line 0 accepts the first matching definition, and missing documentation returns null. */
 export function docstringForSymbol(
   filePath: string,
   {
@@ -392,7 +283,7 @@ function matchingClassDocstring(
 }
 
 export function buildDocstringsData(targetPath: string): DocstringsData {
-  const [, reports] = collectReports(targetPath);
+  const reports = collectReports(targetPath);
   const pythonFiles = reports.filter((report) =>
     PYTHON_SUFFIXES.has(path.extname(report.path)),
   ).length;
@@ -412,65 +303,8 @@ export function buildDocstringsData(targetPath: string): DocstringsData {
       parse_error: report.parseError,
       file_docstring: report.fileDocstring,
       file_docstring_preview: docstringPreview(report.fileDocstring),
-      functions: report.functions.map((functionReport) => functionToDict(functionReport)),
-      classes: report.classes.map((classReport) => classToDict(classReport)),
+      functions: report.functions.map((definition) => functionPayload(definition)),
+      classes: report.classes.map((definition) => classPayload(definition)),
     })),
-  };
-}
-
-/** A `maxFiles` of zero or less previews every focused file; `maxFunctions` caps function rows across them. */
-export function buildDocstringSignals(
-  targetPath: string,
-  {
-    focusFiles,
-    maxFiles = 3,
-    maxFunctions = 6,
-  }: { focusFiles: string[]; maxFiles?: number; maxFunctions?: number },
-): DocstringSignals {
-  const [, focusedReports] = collectReports(targetPath, { focusFiles });
-  const pythonFiles = focusedReports.filter((report) =>
-    PYTHON_SUFFIXES.has(path.extname(report.path)),
-  ).length;
-  const typescriptFiles = focusedReports.filter((report) =>
-    TYPESCRIPT_SUFFIXES.has(path.extname(report.path)),
-  ).length;
-  const fileDocstringCount = focusedReports.filter((report) => report.fileDocstring).length;
-  const shownReports = maxFiles <= 0 ? focusedReports : focusedReports.slice(0, maxFiles);
-
-  const functionItems: DocstringSignals["likely_main_function_docstrings"] = [];
-  let remainingFunctionSlots = maxFunctions;
-  for (const report of shownReports) {
-    for (const [qualifiedName, functionReport] of collectSignalFunctions(report)) {
-      if (remainingFunctionSlots === 0) {
-        break;
-      }
-      functionItems.push({
-        file: report.displayPath,
-        qualified_name: qualifiedName,
-        line: functionReport.lineno,
-        inputs: functionReport.inputs,
-        outputs: functionReport.outputs,
-        docstring_preview: docstringPreview(functionReport.docstring),
-      });
-      remainingFunctionSlots -= 1;
-    }
-    if (remainingFunctionSlots === 0) {
-      break;
-    }
-  }
-
-  return {
-    files_considered: focusedReports.length,
-    python_files_considered: pythonFiles,
-    typescript_files_considered: typescriptFiles,
-    file_docstrings: {
-      present: fileDocstringCount,
-      total: focusedReports.length,
-    },
-    file_docstring_previews: shownReports.map((report) => ({
-      file: report.displayPath,
-      preview: docstringPreview(report.fileDocstring),
-    })),
-    likely_main_function_docstrings: functionItems,
   };
 }

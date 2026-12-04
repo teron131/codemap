@@ -1,7 +1,6 @@
 /** Assembles `signals` output from working-tree sections. `top` and `all` also carry Codebase Memory function metrics labeled with their freshness. */
 import { buildDocstringsData } from "../source/docstrings/index.js";
-import { buildInventory } from "../source/extraction/index.js";
-import { DETAILED_ANALYSIS_FILE_LIMIT } from "../source/graph/index.js";
+import { buildInventory, DETAILED_ANALYSIS_FILE_LIMIT } from "../source/extraction/index.js";
 import { discoverFiles } from "../source/scanner/index.js";
 import { buildSignalSections, type SignalSectionName } from "./build.js";
 import { addBackendFunctionMetrics } from "./codebase-memory.js";
@@ -9,7 +8,7 @@ import { buildLightweightSignalPayload } from "./lightweight.js";
 import { buildSignalPayload, selectPayloadSection } from "./payload.js";
 import type { SignalSection } from "./schema.js";
 
-/** Throws when working-tree analysis fails; backend failures only mark the payload's `freshness` as degraded. */
+/** Working-tree analysis may throw; missing backend evidence instead returns a labeled working-tree view. */
 export function buildSignalView(
   root: string,
   section: SignalSection,
@@ -19,7 +18,7 @@ export function buildSignalView(
   return addBackendFunctionMetrics(payload, section, root, { includeTests });
 }
 
-/** The docstring sections skip the detailed-analysis limit: `docstrings` reads reports without scanning, and `docstring-signals` previews at most three files. */
+/** Both documentation-only views bypass the size cutoff, but only full `docstrings` bypasses source-metric collection. */
 function buildWorkingTreeSignalPayload(
   root: string,
   section: SignalSection,

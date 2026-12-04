@@ -14,7 +14,7 @@ import {
 import { isTestPath } from "../../source/scanner/index.js";
 import { uniqueStrings } from "../../text-utils.js";
 import type { ClusterSummary, MostCalledSymbol } from "../schema.js";
-import { resolveSourceSymbol, type SourceContext, symbolDescription } from "./source-context.js";
+import { resolveSourceSymbol, type SourceContext, symbolDescriptions } from "./source-context.js";
 
 /** One file-to-file relationship: `weight` counts the import or call edges between the two files. */
 export type RelationshipRow = {
@@ -193,23 +193,31 @@ const GENERIC_BACKEND_NAMES = new Set([
 /** Reads the backend's `hotspots`, dropping generic names; `callShare` is a symbol's fan-in as a fraction of all call edges. */
 function mostCalledSymbols(architecture: Architecture, source: SourceContext): MostCalledSymbol[] {
   const callEdges = namedCount(architecture.edge_types, "type", "CALLS");
-  return tableRows(architecture.hotspots).flatMap((row) => {
+  const candidates = tableRows(architecture.hotspots).flatMap((row) => {
     const qualifiedName = stringField(row.qn);
     const name = qualifiedName === null ? null : symbolName(qualifiedName);
     if (name === null || genericBackendName(name)) {
       return [];
     }
     const fanIn = numberField(row.fan_in);
-    const symbol = resolveSourceSymbol(source, name, qualifiedName);
     return [
       {
         name,
-        file: symbol?.file ?? null,
-        description: symbolDescription(source, symbol),
+        symbol: resolveSourceSymbol(source, name, qualifiedName),
         callShare: fanIn !== null && callEdges > 0 ? fanIn / callEdges : null,
       },
     ];
   });
+  const descriptions = symbolDescriptions(
+    source,
+    candidates.flatMap(({ symbol }) => (symbol === null ? [] : [symbol])),
+  );
+  return candidates.map(({ name, symbol, callShare }) => ({
+    name,
+    file: symbol?.file ?? null,
+    description: symbol === null ? null : (descriptions.get(symbol) ?? null),
+    callShare,
+  }));
 }
 
 /** `symbolShare` is members over analyzed functions, methods, and classes, and `internalCallShare` is the backend's cohesion; both are fractions. */
@@ -224,26 +232,29 @@ function clusterSummaries(architecture: Architecture, source: SourceContext): Cl
     const label = stringField(row.label);
     return label === null || !isTestPath(label);
   });
-  const clusterCandidates = clusters.flatMap((row) => {
+  const candidates = clusters.map((row) => {
     const topNodes = uniqueStrings(
       arrayValue(row.top_nodes)
         .map((value) => stringField(value))
         .filter((value): value is string => value !== null && !genericBackendName(value)),
     );
-    const resolvedNodes = topNodes.flatMap((name) => {
-      const symbol = resolveSourceSymbol(source, name, null);
-      return symbol === null
-        ? []
-        : [{ name, symbol, description: symbolDescription(source, symbol) }];
-    });
-    if (source.root && resolvedNodes.length === 0) {
+    const symbols = topNodes
+      .map((name) => resolveSourceSymbol(source, name, null))
+      .filter((symbol) => symbol !== null);
+    return { row, topNodes, symbols };
+  });
+  const descriptions = symbolDescriptions(
+    source,
+    candidates.flatMap(({ symbols }) => symbols),
+  );
+  const clusterCandidates = candidates.flatMap(({ row, topNodes, symbols }) => {
+    if (source.root && symbols.length === 0) {
       return [];
     }
-    const anchor =
-      resolvedNodes.find((item) => item.description !== null) ?? resolvedNodes[0] ?? null;
+    const anchor = symbols.find((symbol) => descriptions.get(symbol) != null) ?? symbols[0];
     const members = numberField(row.members);
     const cohesion = numberField(row.cohesion);
-    const sharedOwner = commonOwnerPath(resolvedNodes.map((item) => item.symbol.file));
+    const sharedOwner = commonOwnerPath(symbols.map(({ file }) => file));
     const backendLabel = stringField(row.label);
     return [
       {
@@ -256,10 +267,10 @@ function clusterSummaries(architecture: Architecture, source: SourceContext): Cl
           topNodes[0] ??
           "cluster",
         anchorName: anchor?.name ?? topNodes[0] ?? null,
-        description: anchor?.description ?? null,
+        description: anchor === undefined ? null : (descriptions.get(anchor) ?? null),
         symbolShare: members !== null && analyzedSymbols > 0 ? members / analyzedSymbols : null,
         internalCallShare: cohesion,
-        topNodes: source.root ? resolvedNodes.map((item) => item.name) : topNodes,
+        topNodes: source.root ? symbols.map(({ name }) => name) : topNodes,
       } satisfies ClusterSummary & { anchorName: string | null },
     ];
   });
@@ -295,7 +306,7 @@ function commonOwnerPath(files: string[]): string | null {
   return commonParts.length > 1 ? commonParts.join("/") : null;
 }
 
-/** False only when the backend lists its indexed languages and the scanner parses all of them: each backend call starts a process, so such a project skips the definitions query. */
+/** Missing language metadata keeps the backend definitions query enabled; only a known, fully supported language set lets us skip it. */
 function indexesUnscannedLanguage(architecture: unknown): boolean {
   const languages = tableRows(recordValue(architecture).languages);
   return (

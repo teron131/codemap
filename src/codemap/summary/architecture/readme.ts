@@ -89,15 +89,17 @@ function markdownBlocks(text: string): Block[] {
 export function readmeSummary(root: string): ReadmeSection[] {
   for (const name of README_NAMES) {
     const file = path.join(root, name);
-    if (existsSync(file) && staysInCheckout(file, root)) {
-      return readmeSummaryFromText(readFileSync(file, "utf8"));
+    if (!existsSync(file)) continue;
+    const target = realpathSync(file);
+    if (staysInCheckout(target, root)) {
+      // Read the checked path, not the link that may have changed since resolution.
+      return readmeSummaryFromText(readFileSync(target, "utf8"));
     }
   }
   return [];
 }
 
-function staysInCheckout(file: string, root: string): boolean {
-  const target = realpathSync(file);
+function staysInCheckout(target: string, root: string): boolean {
   const holdsTarget = (directory: string): boolean => {
     const relative = path.relative(realpathSync(directory), target);
     return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);

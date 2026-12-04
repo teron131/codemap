@@ -66,7 +66,7 @@ describe("TypeScript-family documentation", () => {
         "const example = `function fabricated() {}`;",
       ].join("\n"),
     );
-    const [, reports] = collectReports(file);
+    const reports = collectReports(file);
     expect(reports[0]?.parseError).toBeNull();
     expect(reports[0]?.functions).toMatchObject([
       {
@@ -99,7 +99,7 @@ describe("TypeScript-family documentation", () => {
           "}",
         ].join("\n"),
       );
-      const [, reports] = collectReports(file);
+      const reports = collectReports(file);
       expect(reports[0]?.classes[0]).toMatchObject({
         name: "Worker",
         docstring: "Worker contract.",
@@ -134,7 +134,7 @@ describe("TypeScript-family documentation", () => {
         "interface API { declaredOnly(): void; }",
       ].join("\n"),
     );
-    const [, reports] = collectReports(file);
+    const reports = collectReports(file);
     expect(reports[0]?.functions.map((item) => item.name)).toEqual(["version", "undocumented"]);
     expect(reports[0]?.functions[0]?.docstring).toBe("Public constant.");
     expect(reports[0]?.functions[1]?.docstring).toBeNull();
@@ -143,6 +143,7 @@ describe("TypeScript-family documentation", () => {
   it("previews the whole first line and cuts at a word boundary only past the cap", () => {
     const longFirstLine = `${"word ".repeat(40).trim()}.`;
     expect(docstringPreview(`${longFirstLine}\nSecond line.`)).toBe(longFirstLine);
-    expect(docstringPreview("alpha beta gamma", { maxLength: 12 })).toBe("alpha...");
+    const completeWords = "word ".repeat(199).trimEnd();
+    expect(docstringPreview(`${completeWords} another word`)).toBe(`${completeWords}...`);
   });
 });

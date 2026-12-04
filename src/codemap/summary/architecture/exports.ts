@@ -9,7 +9,7 @@ import type { ExposedModule, PublicSurface } from "../schema.js";
 import { type ExportGroup, exportGroups } from "./export-resolution.js";
 import { isConventionalSurface, type SourcePackage } from "./packages.js";
 import type { RelationshipRow } from "./relationships.js";
-import { fileDescription, type SourceContext } from "./source-context.js";
+import { fileDescriptions, type SourceContext } from "./source-context.js";
 import type { StructuralSummary } from "./structure.js";
 
 type SurfaceCandidate = {
@@ -214,6 +214,10 @@ function projectExportSurfaces(
   fanIn: Map<string, number>,
   packages: SourcePackage[],
 ): PublicSurface[] {
+  const descriptions = fileDescriptions(
+    source,
+    candidates.map((candidate) => candidate.file),
+  );
   const seenOrigins = new Set<string>();
   const surfaces: PublicSurface[] = [];
   for (const candidate of candidates) {
@@ -226,7 +230,7 @@ function projectExportSurfaces(
     });
     surfaces.push({
       file: candidate.file,
-      description: fileDescription(source, candidate.file),
+      description: descriptions.get(candidate.file) ?? null,
       modules: exposedModules(candidate.file, groups, source, fanIn, packages),
     });
   }

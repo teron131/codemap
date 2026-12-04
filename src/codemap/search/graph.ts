@@ -7,7 +7,7 @@ import {
 } from "../source/graph/index.js";
 import { isTestPath } from "../source/scanner/index.js";
 import { compareText } from "../text-utils.js";
-import { type GraphSearchOptions, matchesGlobFilter, matchesTextFilter } from "./filters.js";
+import { filePathFilter, type GraphSearchOptions, matchesTextFilter } from "./filters.js";
 
 type GraphSearchIndex = {
   edgesByNode: Map<string, GraphEdge[]>;
@@ -27,11 +27,12 @@ function graphMatches(
     .map((character) => (/[A-Za-z0-9]/.test(character) ? character.toLowerCase() : " "))
     .join("");
   const terms = cleanedSearch.split(/\s+/).filter((term) => term.length > 1);
+  const matchesFilters = graphNodeFilter(options);
   const scored: Array<[number, GraphNode]> = [];
   for (const node of graph.nodes) {
     const nodeId = node.id;
     const related = index.edgesByNode.get(nodeId) ?? [];
-    if (!graphNodeMatchesFilters(node, related, options)) {
+    if (!matchesFilters(node, related)) {
       continue;
     }
     const nodeHaystack = [nodeId, node.name, node.filePath, node.summary, node.tags.join(" ")]
@@ -83,24 +84,21 @@ export function graphMatchLines(
   return lines;
 }
 
-function graphNodeMatchesFilters(
-  node: GraphNode,
-  related: GraphEdge[],
+function graphNodeFilter(
   options: GraphSearchOptions,
-): boolean {
-  const degree = related.length;
-  return (
+): (node: GraphNode, related: GraphEdge[]) => boolean {
+  const matchesFilePath = filePathFilter(options.filePattern);
+  return (node, related) =>
     (options.includeTests === true || !isTestPath(node.filePath)) &&
     graphNodeMatchesLabel(node, options.label) &&
     matchesTextFilter(node.name, options.namePattern) &&
     matchesTextFilter(graphNodeQualifiedName(node), options.qnPattern) &&
-    matchesGlobFilter(node.filePath, options.filePattern) &&
+    matchesFilePath(node.filePath) &&
     (options.relationship === undefined ||
       related.some((edge) => edge.type === options.relationship)) &&
-    (options.minDegree === undefined || degree >= options.minDegree) &&
-    (options.maxDegree === undefined || degree <= options.maxDegree) &&
-    (options.excludeEntryPoints !== true || !node.tags.some((tag) => tag.startsWith("entry-")))
-  );
+    (options.minDegree === undefined || related.length >= options.minDegree) &&
+    (options.maxDegree === undefined || related.length <= options.maxDegree) &&
+    (options.excludeEntryPoints !== true || !node.tags.some((tag) => tag.startsWith("entry-")));
 }
 
 /** Checks Codebase Memory-style label names against local graph node types. */

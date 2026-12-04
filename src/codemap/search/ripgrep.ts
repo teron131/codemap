@@ -41,29 +41,15 @@ export function ripgrepDefinitionMatches(
   symbol: string,
   { limit, paths }: { limit: number; paths: string[] },
 ): SourceMatch[] {
-  const escaped = escapeRegExp(symbol);
-  const declaration =
-    String.raw`^[[:space:]]*(?:export[[:space:]]+(?:default[[:space:]]+)?)?` +
-    String.raw`(?:(?:abstract|async|declare)[[:space:]]+)*` +
-    String.raw`(?:class|def|enum|function|interface|type|const|let|var)[[:space:]]+${escaped}\b`;
-  const pythonAssignment = String.raw`^[[:space:]]*${escaped}[[:space:]]*(?::[^=]+)?=[^=]`;
   return streamedJsonMatches(
     [
       "rg",
       "--json",
-      "--ignore-case",
       "--line-number",
       "--column",
       "--max-count",
       "2",
-      ...SOURCE_CODE_GLOBS.flatMap((glob) => ["--glob", glob]),
-      ...ripgrepExcludeArgs(),
-      "-e",
-      declaration,
-      "-e",
-      pythonAssignment,
-      "--",
-      ...paths,
+      ...definitionSearchArgs([symbol], paths),
     ],
     root,
     (event) => {
@@ -72,6 +58,36 @@ export function ripgrepDefinitionMatches(
     },
     { limit },
   );
+}
+
+/** Rules out all preferred spellings in one scan; a failed scan leaves the usual per-spelling search in place. */
+export function ripgrepRulesOutDefinitions(
+  root: string,
+  symbols: string[],
+  paths: string[],
+): boolean {
+  return ripgrepFindsNothing(root, ["--quiet", ...definitionSearchArgs(symbols, paths)]);
+}
+
+function definitionSearchArgs(symbols: string[], paths: string[]): string[] {
+  const patterns = symbols.flatMap((symbol) => {
+    const escaped = escapeRegExp(symbol);
+    // Lines starting with a declaration or assignment can supply a definition, as in `def save(` or `save = handler`, but `obj.save()` cannot.
+    const declaration =
+      String.raw`^[[:space:]]*(?:export[[:space:]]+(?:default[[:space:]]+)?)?` +
+      String.raw`(?:(?:abstract|async|declare)[[:space:]]+)*` +
+      String.raw`(?:class|def|enum|function|interface|type|const|let|var)[[:space:]]+${escaped}\b`;
+    const assignment = String.raw`^[[:space:]]*${escaped}[[:space:]]*(?::[^=]+)?=[^=]`;
+    return ["-e", declaration, "-e", assignment];
+  });
+  return [
+    "--ignore-case",
+    ...SOURCE_CODE_GLOBS.flatMap((glob) => ["--glob", glob]),
+    ...ripgrepExcludeArgs(),
+    ...patterns,
+    "--",
+    ...paths,
+  ];
 }
 
 /** Source files that declare a class named `owner`, or whose name is `owner` before its first dot; both match case-sensitively. */

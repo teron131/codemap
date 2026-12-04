@@ -4,9 +4,9 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../src/codemap/source/graph/working-tree.js", async (importOriginal) => {
+vi.mock("../src/codemap/source/extraction/inventory.js", async (importOriginal) => {
   const actual =
-    await importOriginal<typeof import("../src/codemap/source/graph/working-tree.js")>();
+    await importOriginal<typeof import("../src/codemap/source/extraction/inventory.js")>();
   return {
     ...actual,
     DETAILED_ANALYSIS_FILE_LIMIT: 2,

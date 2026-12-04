@@ -25,12 +25,14 @@ import {
   ripgrepDefinitionMatches,
   ripgrepMatches,
   ripgrepOwnerFiles,
+  ripgrepRulesOutDefinitions,
 } from "./ripgrep.js";
 import { targetFiles } from "./structural-targets.js";
 import { type SyntaxMatch, type SyntaxRuleConfig, SyntaxSearch } from "./structural.js";
 
 const IDENTIFIER_RE = /^[A-Za-z_$][A-Za-z0-9_$]*$/;
 const SOURCE_CANDIDATE_LIMIT = 1_000;
+const PHRASE_WORD_LIMIT = 6;
 
 // `const`, `let`, and `var` bindings have no kind here: their name sits under a `variable_declarator`, out of reach of the direct-child name test in `symbolMatchConfig`, so the line-pattern lane reports them.
 const SCRIPT_SYMBOL_KINDS = ["function_declaration", "method_definition", "class_declaration"];
@@ -95,7 +97,7 @@ const SEARCH_STOP_WORDS = new Set([
 
 /**
  * A qualified name such as `Model.save` answers with the definitions of `save` that belong to `Model`, and reads as a phrase only when none does.
- * A multi-word phrase is searched as identifier forms of its terms and keeps only definitions that look callable; candidates are over-fetched so that filter runs before `limit`.
+ * A short plain phrase prefers callable definitions spelling all its words, then retries without short words and stop words; candidates are over-fetched so filtering runs before `limit`.
  */
 export function definitionMatches(
   root: string,
@@ -115,13 +117,14 @@ export function definitionMatches(
       return rankSourceMatches(members, searchText).slice(0, limit);
     }
   }
-  const symbols = definitionSymbols(searchText);
-  if (symbols.length === 0) {
-    return [];
-  }
   const phraseIntent = !IDENTIFIER_RE.test(searchText);
-  const matches = symbolDefinitions(root, symbols, {
+  const fallback = phraseIntent
+    ? identifierSpellings(searchTerms(searchText).slice(0, PHRASE_WORD_LIMIT))
+    : [searchText];
+  const preferred = phraseIntent ? wholePhraseSpellings(searchText) : [];
+  const matches = symbolDefinitions(root, fallback, {
     paths: ["."],
+    preferred,
     includeTests,
     callableOnly: phraseIntent,
     candidateLimit: includeTests && !phraseIntent ? limit : Math.max(limit, SOURCE_CANDIDATE_LIMIT),
@@ -131,25 +134,52 @@ export function definitionMatches(
 
 function symbolDefinitions(
   root: string,
-  symbols: string[],
+  fallback: string[],
   {
     paths,
+    preferred = [],
     includeTests,
     callableOnly,
     candidateLimit,
-  }: { paths: string[]; includeTests: boolean; callableOnly: boolean; candidateLimit: number },
+  }: {
+    paths: string[];
+    preferred?: string[];
+    includeTests: boolean;
+    callableOnly: boolean;
+    candidateLimit: number;
+  },
 ): SourceMatch[] {
+  const symbols = [...preferred, ...fallback];
+  if (symbols.length === 0) {
+    return [];
+  }
   const matches: SourceMatch[] = [];
   const seen = new Set<string>();
   const symbolGroups = astGrepSymbolMatches(root, symbols, { limit: candidateLimit, paths });
+  const skipPreferredText =
+    preferred.length > 0 && ripgrepRulesOutDefinitions(root, preferred, paths);
+  // ripgrep ignores case, while syntax and callable filtering still distinguish `parseConfig` from `ParseConfig`.
+  const regexBySpelling = new Map<string, SourceMatch[]>();
   for (const [index, symbol] of symbols.entries()) {
+    if (index === preferred.length && matches.length > 0) {
+      break;
+    }
     const syntaxMatches = symbolGroups[index] ?? [];
     const syntaxLines = new Set(
       syntaxMatches.map((match) => JSON.stringify([match.filePath, match.line])),
     );
+    const spelling = symbol.toLowerCase();
+    let regexMatches = regexBySpelling.get(spelling);
+    if (regexMatches === undefined) {
+      regexMatches =
+        skipPreferredText && index < preferred.length
+          ? []
+          : ripgrepDefinitionMatches(root, symbol, { limit: candidateLimit, paths });
+      regexBySpelling.set(spelling, regexMatches);
+    }
     const candidates = [
       ...syntaxMatches,
-      ...ripgrepDefinitionMatches(root, symbol, { limit: candidateLimit, paths }).filter(
+      ...regexMatches.filter(
         (match) => !syntaxLines.has(JSON.stringify([match.filePath, match.line])),
       ),
     ];
@@ -209,14 +239,15 @@ function memberDefinitions(
   );
 }
 
-// A declaration counts as callable when it is a function, class, or method, or a `const`, `let`, or `var` initialized with a function: `const run = async (` and `const run = (a) => a` pass, `const run = 1` and `const run = (a + b) * 2` do not.
+// `def read_cache(...)`, `readCache<T>(...)`, and `readCache = async (` are callable leads; `read_cache = False` is state, not a definition to prefer for `read cache`.
 function isCallableDefinition(match: SourceMatch, symbol: string): boolean {
   const escaped = escapeRegExp(symbol);
   const modifiers = String.raw`(?:(?:export|default|abstract|async|declare|public|protected|private|static|override|readonly)\s+)*`;
-  const declaration = String.raw`(?:(?:function|class|def)\s+)?${escaped}(?:\b|\s*\()`;
-  const functionValue = String.raw`(?:async\s+)?(?:function\b|[A-Za-z_$][\w$]*\s*=>|(?:<[^=]*>\s*)?\((?:.*=>|[^)]*$))`;
-  const binding = String.raw`(?:const|let|var)\s+${escaped}\s*(?::[^=]+)?=\s*${functionValue}`;
-  return new RegExp(`^${modifiers}(?:${declaration}|${binding})`).test(match.text);
+  const declaration = String.raw`(?:function|class|def)\s+${escaped}(?![\w$])`;
+  const method = String.raw`${escaped}\s*(?:<.*>\s*)?\(`;
+  const functionValue = String.raw`(?:lambda\b|(?:async\s+)?(?:function\b|[A-Za-z_$][\w$]*\s*=>|(?:<[^=]*>\s*)?\((?:.*=>|[^)]*$)))`;
+  const binding = String.raw`(?:(?:const|let|var)\s+)?${escaped}\s*(?::[^=]+)?=\s*${functionValue}`;
+  return new RegExp(`^${modifiers}(?:${declaration}|${method}|${binding})`).test(match.text);
 }
 
 /**
@@ -402,12 +433,20 @@ export function searchTerms(searchText: string): string[] {
     .filter((term) => term.length >= 3 && !SEARCH_STOP_WORDS.has(term));
 }
 
-/** Spells a phrase's terms as identifiers, as in `parse config` → `parseConfig`, `ParseConfig`, `parse_config`; a lone identifier passes through, and fewer than two terms yield none. */
-function definitionSymbols(searchText: string): string[] {
-  if (IDENTIFIER_RE.test(searchText)) {
-    return [searchText];
+/** Tries every word in a short plain phrase, e.g. `refresh from db` retains `from` and `db`, without treating paths or quoted messages as identifier spelling. */
+function wholePhraseSpellings(searchText: string): string[] {
+  const words = searchText.trim().split(/\s+/);
+  if (words.length > PHRASE_WORD_LIMIT || !words.every((word) => IDENTIFIER_RE.test(word))) {
+    return [];
   }
-  const terms = searchTerms(searchText).slice(0, 6);
+  const terms = words.map((word) => word.toLowerCase());
+  return terms.some((term) => term.length < 3 || SEARCH_STOP_WORDS.has(term))
+    ? identifierSpellings(terms)
+    : [];
+}
+
+/** Spells terms as identifiers: `parse config` → `parseConfig`, `ParseConfig`, `parse_config`. */
+function identifierSpellings(terms: string[]): string[] {
   if (terms.length < 2) {
     return [];
   }

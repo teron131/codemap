@@ -1,19 +1,57 @@
-/** Markdown sections shared by every inspect profile, plus the lightweight file and directory profiles. */
+/** Projects scanner and graph evidence into inspect profiles, including the path-only profiles for large repositories. */
 import path from "node:path";
 
 import { isDirectory, isWithinDirectory } from "../path-utils.js";
-import { denseFileCounters, type FileProfileRow } from "../signals/index.js";
-import type { InventoryEntry } from "../source/extraction/index.js";
 import {
-  DETAILED_ANALYSIS_FILE_LIMIT,
-  type GraphNode,
-  type GraphPayload,
-  structureForFile,
-} from "../source/graph/index.js";
+  denseFileCounters,
+  fileProfileRow,
+  type FileProfileRow,
+  type FunctionLengthItem,
+  functionLengthSection,
+} from "../signals/index.js";
+import { DETAILED_ANALYSIS_FILE_LIMIT, type InventoryEntry } from "../source/extraction/index.js";
+import { type GraphNode, type GraphPayload, structureForFile } from "../source/graph/index.js";
 import { type FileMetrics, scanFile } from "../source/scanner/index.js";
 import { compareText, uniqueStrings } from "../text-utils.js";
-import { importBoundaryRows, type InspectMetrics, metricsForFiles } from "./graph.js";
+import type { InspectedFile } from "./graph.js";
 import type { LikelyEntry } from "./likely-entries.js";
+
+type VariableDefinitionRow = {
+  name: string;
+  identifier: string;
+  file: string;
+  line: number;
+  moduleLevel: boolean;
+};
+
+/** Scanner rows for the files one inspection emits, ranked once and filtered per rendered file. */
+export type InspectMetrics = {
+  functionLengths: FunctionLengthItem[];
+  fileProfiles: FileProfileRow[];
+  variableDefinitions: VariableDefinitionRow[];
+};
+
+/** Uses the inventory's measured line count only when the scanner has no count, without altering scan evidence. */
+export function inspectionProfiles(files: InspectedFile[]): InspectMetrics {
+  return {
+    functionLengths: functionLengthSection(files.flatMap(({ metrics }) => metrics.functionSpans))
+      .items,
+    fileProfiles: files.map(({ metrics, inventoryLines }) => {
+      const profile = fileProfileRow(metrics);
+      if (profile.lines === 0 && inventoryLines > 0) profile.lines = inventoryLines;
+      return profile;
+    }),
+    variableDefinitions: files.flatMap(({ metrics }) =>
+      metrics.variableDefinitions.map((variable) => ({
+        name: variable.name,
+        identifier: variable.identifier,
+        file: metrics.relPath,
+        line: variable.startLine,
+        moduleLevel: variable.moduleLevel,
+      })),
+    ),
+  };
+}
 
 /** Takes a normalized file target; null when the inventory does not hold it. */
 export function renderLightweightFileInspection(
@@ -52,14 +90,13 @@ export function renderLightweightFileInspection(
   );
   appendFileProfile(
     lines,
-    metricsForFiles(root, [inventoryEntry], { [relTarget]: metrics }),
+    inspectionProfiles([{ metrics, inventoryLines: inventoryEntry.sizeLines }]),
     relTarget,
     { limit },
   );
   return lines.join("\n").trim();
 }
 
-/** Takes a normalized directory target. */
 export function renderLightweightDirectoryInspection(
   relTarget: string,
   files: InventoryEntry[],
@@ -222,13 +259,42 @@ export function renderDirectoryProfile(
       .map((item) => `${item.file}: ${denseFileCounters(item)}`),
     limit,
   );
-  const [incoming, outgoing] = importBoundaryRows(graph, new Set(rows.map((item) => item.file)), {
+  const { incoming, outgoing } = importBoundaryRows(
+    graph,
+    new Set(rows.map((item) => item.file)),
     limit,
-  });
+  );
   appendListSection(lines, "Incoming Imports", incoming, limit);
   appendListSection(lines, "Outgoing Imports", outgoing, limit);
   appendListSection(lines, "Files", rows.map((item) => item.file).toSorted(compareText), limit);
   return lines.join("\n").trim();
+}
+
+/** Shows only imports with one endpoint in the selected files, deduplicated before limiting each direction. */
+function importBoundaryRows(
+  graph: GraphPayload,
+  filePaths: Set<string>,
+  limit: number,
+): { incoming: string[]; outgoing: string[] } {
+  const outgoing: string[] = [];
+  const incoming: string[] = [];
+  const nodesById = new Map<string, GraphNode>(graph.nodes.map((node) => [node.id, node]));
+  for (const edge of graph.edges) {
+    if (edge.type !== "imports") {
+      continue;
+    }
+    const sourceFile = nodesById.get(edge.source)?.filePath ?? "";
+    const targetFile = nodesById.get(edge.target)?.filePath ?? "";
+    if (filePaths.has(sourceFile) && targetFile && !filePaths.has(targetFile)) {
+      outgoing.push(`${sourceFile} -> ${targetFile}`);
+    } else if (filePaths.has(targetFile) && sourceFile && !filePaths.has(sourceFile)) {
+      incoming.push(`${sourceFile} -> ${targetFile}`);
+    }
+  }
+  return {
+    incoming: uniqueStrings(incoming).slice(0, limit),
+    outgoing: uniqueStrings(outgoing).slice(0, limit),
+  };
 }
 
 /** Unresolved import specifiers, since the lightweight profile skips import resolution. */
